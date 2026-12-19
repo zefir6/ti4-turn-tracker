@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const src = fs.readFileSync(new URL('index.html', import.meta.url), 'utf8').match(/<script id="logic">([\s\S]*?)<\/script>/)[1];
-const { turnOrder, nextUp, cardsEach, fromTi4score } = new Function(src + ';return{turnOrder,nextUp,cardsEach,fromTi4score}')();
+const { turnOrder, nextUp, cardsEach, fromTi4score, sameGame } = new Function(src + ';return{turnOrder,nextUp,cardsEach,fromTi4score,sameGame}')();
 const P = (id, cards, passed = false) => ({ id, cards, passed });
 const ids = (ps, zero) => turnOrder(ps, zero).map(p => p.id);
 
@@ -18,10 +18,10 @@ assert.deepEqual([3, 4, 5, 8].map(cardsEach), [2, 2, 1, 1]);
 const save = (players, currentRound = 3) => JSON.stringify({ version: 3, gameState: { currentRound }, playerState: { players } });
 const F = (name, value) => ({ name, value });
 assert.deepEqual(fromTi4score(save([
-  { name: 'Ben', faction: F('The Titans of Ul', 'Titans'), color: 'magenta' },
+  { name: 'Ben', faction: F('The Titans of Ul', 'Titans'), color: 'magenta', totalPoints: 4 },
   { name: '', faction: F('The Naalu Collective', 'Naalu'), color: 'green' },
   { name: 'Dup', faction: {}, color: 'green' },
-])), { round: 3, zero: 1, players: [
+])), { scores: { 'The Titans of Ul': 4 }, round: 3, zero: 1, players: [
   { name: 'Ben', faction: 'The Titans of Ul', color: 'Pink' },
   { name: '', faction: 'The Naalu Collective', color: 'Green' },
   { name: 'Dup', faction: '', color: 'Red' },                                   // taken colour gets a free one
@@ -30,4 +30,8 @@ assert.equal(fromTi4score(save([{}, null], 'x')).round, 1);                     
 assert.throws(() => fromTi4score('{nope'), /valid JSON/);
 assert.throws(() => fromTi4score('{"a":1}'), /ti4score save/);
 assert.throws(() => fromTi4score(save(Array(9).fill({}))), /9 players/);
+const G = (...f) => f.map(faction => ({ faction }));
+assert.equal(sameGame(G('A', 'B'), G('A', 'B', 'C')), true);                    // a player was removed in the tracker
+assert.equal(sameGame(G('A', 'D'), G('A', 'B')), false);
+assert.equal(sameGame(G('', undefined), G('A')), false);                        // typed-in players never match
 console.log('ok');

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TI4 turn tracker</title>
-<meta name="claude:search" content="Turn tracker for one round of Twilight Imperium 4. Import players from a ti4score save file or enter them, pick strategy cards for 2 to 8 players, and it sorts them by initiative, shows each turn order number, steps through turns, passes and used cards, and shows what a strategy card does when it is activated. Space ends the turn and Ctrl+Enter activates a card. Dark glass panels over a nebula with orange buttons and rows in player colours. Also called an initiative tracker or action phase helper.">
+<meta name="claude:search" content="Turn tracker for one round of Twilight Imperium 4. Import players from a ti4score save file, link it live for scores, or enter them, pick strategy cards for 2 to 8 players, and it sorts them by initiative, shows each turn order number, steps through turns, passes and used cards, and shows what a strategy card does when it is activated. Space ends the turn and Ctrl+Enter activates a card. Dark glass panels over a nebula with orange buttons and rows in player colours. Also called an initiative tracker or action phase helper.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bruno+Ace&family=Figtree:wght@400;600;700&family=Oranienbaum&display=swap">
 <style>
 :root{color-scheme:dark;--ink:#fff;--mute:#b4b8bb;--act:#f46221;--black:#010101;--head:"Bruno Ace",Audiowide,"Trebuchet MS",sans-serif}
@@ -41,7 +41,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .who svg{width:100%;display:block}
 .now h2{font-size:24px}
 .who p{margin-top:6px}
-.who .pname{font-size:20px}
+.who .pname{font-size:20px;margin-right:10px}
 .cards,.go{display:flex;flex-wrap:wrap;gap:8px}
 .cards button{display:flex;align-items:center;gap:10px;padding:0 14px 0 6px}
 .cards span{color:var(--ink);font-weight:700}
@@ -64,6 +64,9 @@ b.n{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:
 .order .cur small{color:inherit}
 .order .out{background:none;border-color:#555}
 .order .out strong{font-weight:400;color:var(--mute)}
+.end{display:flex;align-items:center;gap:8px}
+.vp{font-size:13px;white-space:nowrap}
+.vp b{font:400 20px/1 var(--head)}
 .st{font-weight:700;font-size:14px;padding:3px 8px;border:1px solid #0000;border-radius:3px}
 .cur .st{background:var(--act);color:var(--black)}
 .nxt .st{background:#fff;color:var(--black)}
@@ -76,6 +79,12 @@ b.n{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:
 .done span{color:var(--mute);text-decoration:line-through}
 .done b.n{opacity:.5}
 .order .out .hex{background:#333;color:#fff}
+@media(max-width:700px){
+.end{flex-direction:column;align-items:flex-end;gap:1px;line-height:1.2}
+.end .vp b{font-size:16px}
+.end .st{font-size:13px;padding:1px 6px}
+.grp>b{flex:none}
+}
 @media(min-width:701px){.go .main{flex-basis:200px}} /* room for the Space hint */
 @media(min-width:560px){.play{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}.now h2{font-size:clamp(20px,2.9vw,30px)}}
 @media(min-width:1100px){
@@ -95,6 +104,9 @@ h3{display:flex;align-items:center;gap:10px;margin:0 0 6px;font-size:18px}
 .rule p+p{margin-top:6px}
 .rule i{font-style:normal;color:#ffb899}
 details{border-top:1px solid #333;padding:0 16px}
+a{color:var(--act)}
+a.btn{text-decoration:none}
+.steps{padding:4px 0 16px 20px;display:grid;gap:8px}
 summary{min-height:48px;display:list-item;padding:12px 0;color:var(--act);cursor:pointer}
 details .rules{padding:4px 0 20px}
 
@@ -136,6 +148,8 @@ const nextUp=(order,cur)=>{
 const cardsEach=n=>n<=4?2:1;
 // ti4score.com export -> {round, players, zero}. It stores no strategy cards, so those are still picked by hand.
 const SCORE_COLORS={red:'Red',blue:'Blue',green:'Green',black:'Black',orange:'Orange',yellow:'Yellow',magenta:'Pink',purple:'Purple',white:'White',teal:'Teal'};
+// True when every faction in the tracker is also in the ti4score game (a player may have been removed here).
+const sameGame=(mine,theirs)=>{const f=mine.filter(p=>p.faction);return f.length>0&&f.every(p=>theirs.some(q=>q.faction===p.faction))};
 function fromTi4score(text){
   let d;
   try{d=JSON.parse(text)}catch{throw Error("That file isn't valid JSON. Nothing was changed.")}
@@ -148,7 +162,8 @@ function fromTi4score(text){
     return {name:str(p?.name),faction:str(p?.faction?.name),color:free.delete(c)?c:''};
   });
   for(const p of players)if(!p.color){p.color=[...free][0];free.delete(p.color)}
-  return {round:Number.isInteger(round)&&round>0&&round<100?round:1,players,zero:list.findIndex(p=>p?.faction?.value==='Naalu')};
+  const scores=Object.fromEntries(list.flatMap((p,i)=>players[i].faction&&Number.isSafeInteger(p?.totalPoints)?[[players[i].faction,p.totalPoints]]:[]));
+  return {scores,round:Number.isInteger(round)&&round>0&&round<100?round:1,players,zero:list.findIndex(p=>p?.faction?.value==='Naalu')};
 }
 </script>
 
@@ -171,6 +186,7 @@ const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const plain=p=>p.faction||p.name||p.color,name=p=>esc(plain(p));
 const pname=p=>p.faction&&p.name?`<span class="pname">${esc(p.name)}</span>`:'';
+const vp=p=>Number.isInteger(scores[p.faction])?`<span class="vp"><b>${scores[p.faction]}</b> VP</span>`:'';
 const pc=p=>{const [c,on,b=c]=COLORS[p.color];return `--c:${c};--on:${on};--b:${b}`};
 const kc=n=>`--k:${CARDS[n][1]};--kon:${CARDS[n][2]}`;
 const num=n=>`<b class="n" style="${kc(n)}">${n}</b>`;
@@ -181,14 +197,14 @@ const sample=()=>({sample:true,view:'play',live:true,round:3,turn:9,cur:3,zero:1
   ['Ann','The Naalu Collective','Green',3,1,1],['Ben','The Federation of Sol','Blue',1,1],['Cleo','The Emirates of Hacan','Yellow',5],['Dev','The Barony of Letnev','Red',6,1],['Eve','The Universities of Jol-Nar','Purple',7],['Finn','The Winnu','Orange',8,1]
 ].map(([name,faction,color,card,used,passed],i)=>({id:i+1,name,faction,color,cards:[card],used:used?[card]:[],passed:!!passed}))});
 
-let s,hist=[],msg='',bad=false;
-const load=d=>{if(!s&&Array.isArray(d?.s?.players)){s=d.s;hist=d.hist||[]}};
+let s,hist=[],msg='',bad=false,scores={}; // scores: faction -> points, kept out of s so Undo never rolls them back
+const load=d=>{if(!s&&Array.isArray(d?.s?.players)){s=d.s;hist=d.hist||[];scores=d.scores||{}}};
 try{load(JSON.parse(localStorage.getItem(KEY)))}catch{}
 load(window.claude?.hot?.data);
-window.claude?.hot?.snapshot?.(()=>({s,hist}));
-s??=sample();
+window.claude?.hot?.snapshot?.(()=>({s,hist,scores}));
+if(!s){s=sample();scores={'The Naalu Collective':4,'The Federation of Sol':6,'The Emirates of Hacan':5,'The Barony of Letnev':3,'The Universities of Jol-Nar':5,'The Winnu':2}}
 
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({s,hist}))}catch{}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({s,hist,scores}))}catch{}};
 const order=()=>turnOrder(s.players,s.zero);
 const cur=()=>s.players.find(p=>p.id===s.cur);
 const unplayed=p=>p.cards.filter(c=>!p.used.includes(c));
@@ -231,10 +247,40 @@ const acts={
   },
   zero(v){s.zero=+v},
   load(d){
+    scores=d.scores;
     const id=Math.max(...s.players.map(p=>p.id))+1; // fresh ids, so Undo can't mix imported names into the old game
     s={view:'setup',live:false,round:d.round,turn:1,cur:null,zero:d.zero<0?0:id+d.zero,players:d.players.map((p,i)=>({id:id+i,...p,cards:[],used:[],passed:false}))};
   },
 };
+
+// Runs on the ti4score tab, the only place its storage can be read, and sends the autosaved game here every second.
+// Needs a real address to open, so it is offered only when the tracker is hosted (not as a file or inside claude.ai).
+const hosted=location.protocol.startsWith('http')&&top===self;
+const MARK=`(()=>{const k='TI4_GAME_RECOVERY',u='${location.origin+location.pathname}';if(!/(^|\\.)ti4score\\.com$/.test(location.hostname)||!localStorage.getItem(k))return alert('Open your game on ti4score.com/play first, then click this bookmark there.');const w=open(u,'ti4turns');if(!w)return alert('Your browser blocked the turn tracker. Allow pop-ups for ti4score.com and click again.');clearInterval(window.ti4turns);window.ti4turns=setInterval(()=>{const g=localStorage.getItem(k);w.closed?clearInterval(window.ti4turns):g&&w.postMessage({ti4score:g},'${location.origin}')},1000)})()`;
+const liveHelp=()=>hosted?`<details id="live"><summary id="livesum">Live scores from ti4score</summary><ol class="steps">
+  <li>Drag this button to your bookmarks bar: <a class="btn" id="mark" href="javascript:${encodeURIComponent(MARK)}">TI4 turns</a></li>
+  <li>Open your game on <a href="https://ti4score.com/play">ti4score.com/play</a> and click the bookmark there.</li>
+  <li>The tracker opens with your players, round and scores. Keep the ti4score tab open and the scores follow it.</li></ol></details>`:'';
+let last,linked=false;
+addEventListener('message',e=>{
+  const text=e.data?.ti4score;
+  if(!/^https:\/\/(www\.)?ti4score\.com$/.test(e.origin)||typeof text!=='string'||text===last)return;
+  last=text;
+  let d;
+  try{d=fromTi4score(text)}catch(err){if(!linked){msg=err.message;bad=true;render()}return}
+  if(!s.sample&&sameGame(s.players,d.players)){
+    const before=s.round;
+    scores=d.scores;
+    if(!s.live)s.round=Math.max(s.round,d.round);
+    save();
+    if(s.view==='play'||s.round!==before)render(); // setup shows no scores, so don't disturb typing there
+  }else if(!linked){ // a different game replaces this one only right after the bookmark is clicked
+    act('load',d);
+    msg=`Linked to ti4score: ${d.players.length} players, round ${d.round}. Pick the strategy cards here. Scores update by themselves.`;
+    render();
+  }
+  linked=true;
+});
 
 function importFile(f){
   f.text().then(x=>{
@@ -269,7 +315,7 @@ const bar=(title,sub,btns)=>`<header><p class="brand"><b>TWILIGHT IMPERIUM</b>: 
 function play(){
   const o=order(),p=cur(),left=p&&unplayed(p),live=p?active(p):[],nx=p&&nextUp(o,p.id),pos=id=>o.findIndex(q=>q.id===id)+1;
   const now=p?`<section class="now" style="${pc(p)}">
-    <div class="who">${tile(pos(p.id))}<div><h2>${name(p)}</h2>${pname(p)}<p>${nx===p.id?'Last player still in':`Next: ${pos(nx)} ${name(o[pos(nx)-1])}`}</p></div></div>
+    <div class="who">${tile(pos(p.id))}<div><h2>${name(p)}</h2>${pname(p)}${vp(p)}<p>${nx===p.id?'Last player still in':`Next: ${pos(nx)} ${name(o[pos(nx)-1])}`}</p></div></div>
     <div class="cards">${p.cards.map(c=>`<button id="use${c}" data-a="use" data-v="${c}" aria-pressed="${p.used.includes(c)}" ${live.includes(c)?'class="live"':c===nextCard(p)?'aria-keyshortcuts="Control+Enter"':''}>${num(c)}<span>${p.used.includes(c)?'':'Activate '}${CARDS[c][0]}</span>${live.includes(c)?'active':p.used.includes(c)?'played':c===nextCard(p)?'<kbd>Ctrl+Enter</kbd>':''}</button>`).join('')}</div>
     <div class="go"><button class="main" id="end" data-a="end" aria-keyshortcuts="Space">End turn<kbd>Space</kbd></button><button id="pass" data-a="pass" ${left.length?'disabled aria-describedby="why"':''}>Pass</button></div>
     ${left.length?`<p id="why">Can't pass until ${left.map(c=>CARDS[c][0]).join(' and ')} ${left.length>1?'are':'is'} played.</p>`:''}
@@ -280,7 +326,7 @@ function play(){
   const group=(title,list,cls)=>`<p class="grp ${cls}"><b>${title}</b>${list.map(c=>`<span>${num(c)}${CARDS[c][0]}</span>`).join('')||'None'}</p>`;
   return bar(`Round: ${s.round}`,p?`Turn: ${s.turn}`:'Action phase over',`<button id="setup" data-a="setup">Edit players</button><button id="game" data-a="game">New game</button>`)
     +(s.sample?'<p class="note">This is a sample game. Press New game to enter your players or import them from ti4score.</p>':'')
-    +`<main class="play">${now}<div class="side"><p class="count"><b>${o.length-out}</b> still playing, <b>${out}</b> passed</p><ol class="order" aria-label="Turn order">${o.map((q,i)=>`<li class="${q.passed?'out':q===p?'cur':q.id===nx?'nxt':''}" style="${pc(q)}" ${q===p?'aria-current="true"':''}><span class="hex">${i+1}</span><div><strong>${name(q)}</strong><br>${pname(q)}<small>${q.id===s.zero?'0 token, ':''}${q.cards.map(c=>q.used.includes(c)?`<s>${c} ${CARDS[c][0]}</s>`:`${c} ${CARDS[c][0]}`).join(', ')}</small></div><span class="st">${q.passed?'Passed':q===p?'Now':q.id===nx?'Next':'Playing'}</span></li>`).join('')}</ol>${group('Not played yet',held.filter(c=>!done.includes(c)),'')}${group('Played',done,'done')}</div></main>`+allRules();
+    +`<main class="play">${now}<div class="side"><p class="count"><b>${o.length-out}</b> still playing, <b>${out}</b> passed</p><ol class="order" aria-label="Turn order">${o.map((q,i)=>`<li class="${q.passed?'out':q===p?'cur':q.id===nx?'nxt':''}" style="${pc(q)}" ${q===p?'aria-current="true"':''}><span class="hex">${i+1}</span><div><strong>${name(q)}</strong><br>${pname(q)}<small>${q.id===s.zero?'0 token, ':''}${q.cards.map(c=>q.used.includes(c)?`<s>${c} ${CARDS[c][0]}</s>`:`${c} ${CARDS[c][0]}`).join(', ')}</small></div><span class="end">${vp(q)}<span class="st">${q.passed?'Passed':q===p?'Now':q.id===nx?'Next':'Playing'}</span></span></li>`).join('')}</ol>${group('Not played yet',held.filter(c=>!done.includes(c)),'')}${group('Played',done,'done')}</div></main>`+allRules();
 }
 
 function setup(){
@@ -295,17 +341,17 @@ function setup(){
     <div class="foot"><button id="add" data-a="add" ${n>=8?'disabled':''}>Add player</button>
       <label>Naalu 0 token <select id="zero" data-c="zero"><option value="0">Not in play</option>${s.players.map(p=>`<option value="${p.id}" ${p.id===s.zero?'selected':''}>${name(p)}</option>`).join('')}</select></label>
       ${short.length?`<span>Still to pick: ${short.map(name).join(', ')}</span>`:''}
-      <button class="main" id="start" data-a="start" ${short.length?'disabled':''}>${s.live?'Back to round':'Start round'}</button></div></main>`+allRules();
+      <button class="main" id="start" data-a="start" ${short.length?'disabled':''}>${s.live?'Back to round':'Start round'}</button></div></main>`+liveHelp()+allRules();
 }
 
 function render(){
-  const f=document.activeElement?.id,open=$('ref')?.open;
+  const f=document.activeElement?.id,open=['ref','live'].filter(i=>$(i)?.open);
   $('app').innerHTML=s.view==='setup'?setup():play();
-  $('ref').open=!!open;
+  for(const i of open)if($(i))$(i).open=true;
   if(f)$(f)?.focus({preventScroll:true});
 }
 
-$('app').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act(b.dataset.a,isNaN(b.dataset.v)?b.dataset.v:+b.dataset.v)});
+$('app').addEventListener('click',e=>{if(e.target.closest('#mark')){e.preventDefault();msg='Drag that button to your bookmarks bar, then click it on ti4score.com/play.';return render()}const b=e.target.closest('[data-a]');if(b)act(b.dataset.a,isNaN(b.dataset.v)?b.dataset.v:+b.dataset.v)});
 $('app').addEventListener('change',e=>{const d=e.target.dataset;if(e.target.files?.[0])return importFile(e.target.files[0]);if(d.c)act(d.c,e.target.value,+d.id)});
 $('app').addEventListener('input',e=>{const id=+e.target.dataset.name;if(id){s.players.find(p=>p.id===id).name=e.target.value.trim();save()}});
 // Space always ends the turn, even with another button focused (Enter still presses that one). Ctrl+Enter activates a card.

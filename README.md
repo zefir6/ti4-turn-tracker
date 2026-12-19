@@ -18,6 +18,16 @@ Then open http://localhost:8080, or use this computer's IP address from other de
 - Press Activate on a strategy card to mark it played and see its summary for that turn, or open the full list at the bottom: the Prophecy of Kings set, with Construction and Warfare from Thunder's Edge
 - The game is saved in your browser only
 
+## Live scores from ti4score
+
+Needs the hosted version (Docker above), because browsers don't let one site read another's storage.
+
+1. In the tracker, press New game or Edit players and open "Live scores from ti4score".
+2. Drag the "TI4 turns" button to your bookmarks bar.
+3. Open your game on https://ti4score.com/play and click the bookmark there.
+
+The tracker opens with the players, round and scores, and the scores update while the ti4score tab stays open. After reloading the ti4score tab, click the bookmark again. A round in progress is kept.
+
 Check the turn order and import logic with `node test.mjs`.
 
 Fan-made. Twilight Imperium is the property of Fantasy Flight Games. Not affiliated with ti4score.
