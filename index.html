@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TI4 turn tracker</title>
-<meta name="claude:search" content="Turn tracker for one round of Twilight Imperium 4. Import players from a ti4score save file, link it live for scores, or enter them, save the game to a file and load it back, pick strategy cards for 2 to 8 players, and it sorts them by initiative, shows each turn order number, steps through turns, passes and used cards, and shows what a strategy card does when it is activated. Keeps stats for every round: time per player, round time and turns. Clocks time each player, the turn and the round. Space ends the turn, Enter activates a card, Backspace passes and P pauses. Dark glass panels over a nebula with orange buttons and rows in player colours. Also called an initiative tracker or action phase helper.">
+<meta name="claude:search" content="Turn tracker for one round of Twilight Imperium 4. Import players from a ti4score save file, link it live for scores, or enter them, save the game to a file and load it back, pick strategy cards for 2 to 8 players, and it sorts them by initiative, shows each turn order number, steps through turns, passes and used cards, and shows what a strategy card does when it is activated. Lists the secondary effects of cards not played yet. Keeps stats for every round: time per player, round time and turns. Clocks time each player, the turn and the round. Space ends the turn, Enter activates a card, Backspace passes and P pauses. Dark glass panels over a nebula with orange buttons and rows in player colours. Also called an initiative tracker or action phase helper.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bruno+Ace&family=Figtree:wght@400;600;700&family=Oranienbaum&display=swap">
 <style>
 :root{color-scheme:dark;--ink:#fff;--mute:#b4b8bb;--act:#f46221;--black:#010101;--head:"Bruno Ace",Audiowide,"Trebuchet MS",sans-serif}
@@ -43,7 +43,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .who p{margin-top:6px}
 .who .pname{font-size:20px;margin-right:10px}
 .cards,.go{display:flex;flex-wrap:wrap;gap:8px}
-.cards button{display:flex;align-items:center;gap:10px;padding:0 14px 0 6px}
+.cards button{display:flex;align-items:center;gap:10px;padding:0 14px 0 6px;text-align:left}
 .cards span{color:var(--ink);font-weight:700}
 .cards button[aria-pressed=true]{border-style:dashed}
 .cards button[aria-pressed=true]:not(.live) span{text-decoration:line-through;font-weight:400}
@@ -82,6 +82,15 @@ b.n{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:
 .grp>b{flex:1 0 100%}
 .grp span{display:inline-flex;align-items:center;gap:6px}
 .grp b.n{width:22px;height:22px;font-size:13px}
+.in{padding-top:8px;font-size:15px;line-height:1.35}
+.in+.in{padding-top:2px}
+.later{padding:0 4px;font-size:14px;line-height:1.35}
+.later h3{display:block;font-size:15px}
+.later h3 small{font-weight:400;color:#ffb899}
+.later ul{list-style:none;padding:0;display:grid;gap:6px 16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.later li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px}
+.later b.n{width:22px;height:22px;font-size:13px}
+.demo{padding:12px 16px}
 .done span{color:var(--mute);text-decoration:line-through}
 .done b.n{opacity:.5}
 .order .out .hex{background:none;color:var(--mute)}
@@ -91,8 +100,9 @@ b.n{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:
 .end .st{font-size:13px;padding:1px 6px}
 .grp>b{flex:none}
 }
+@media(max-width:899px) and (max-height:820px){.order li{padding-block:2px}.grp,.in{padding-top:4px}.in{font-size:14px}}
 @media(hover:hover){.go button{flex-basis:200px}} /* room for the key hints */
-@media(min-width:560px){.play{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}.now h2{font-size:clamp(20px,2.9vw,30px)}}
+@media(min-width:560px){.play{grid-template-columns:minmax(0,5fr) minmax(0,6fr);grid-template-rows:1fr auto}.side{grid-column:2;grid-row:1/3}.now h2{font-size:clamp(20px,2.9vw,30px)}}
 @media(min-width:1100px){
 h1{flex:1 0 100%;order:0;justify-content:center}
 .play{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
@@ -217,6 +227,7 @@ const CARDS=[,
 ];
 const COLORS={Red:['#e5202b','#fff'],Blue:['#2459e8','#fff'],Green:['#16802f','#fff'],Yellow:['#ffe100','#010101'],Purple:['#8a2fc0','#fff'],Orange:['#ff8a14','#010101'],Pink:['#ff4df0','#010101'],Black:['#2b2b2b','#fff','#8f8f8f'],White:['#f2f2f2','#010101'],Teal:['#14b3ab','#010101']}; // fill, ink, outline if the fill is too dark
 const KEY='ti4-turns';
+const demo=new URLSearchParams(location.search).has('demo'); // sample players, never reads or writes the saved game
 const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const plain=p=>p.faction||p.name||p.color,name=p=>esc(plain(p));
@@ -227,6 +238,8 @@ const kc=n=>`--k:${CARDS[n][1]};--kon:${CARDS[n][2]}`;
 const num=n=>`<b class="n" style="${kc(n)}">${n}</b>`;
 const rule=n=>`<section class="rule"><h3>${num(n)}${CARDS[n][0]}</h3><p><b>Primary:</b> ${CARDS[n][3]}</p><p><b>Secondary</b> <i>(${n===1?'no strategy token':'1 strategy token'})</i><b>:</b> ${CARDS[n][4]}</p></section>`;
 const allRules=()=>`<details id="ref"><summary id="refsum">All strategy cards</summary><div class="rules">${CARDS.map((_,n)=>rule(n)).join('')}</div></details>`;
+
+const later=list=>list.length?`<section class="later"><h3>Secondaries still to come <small>(1 strategy token each${list.includes(1)?', Leadership free':''})</small></h3><ul>${list.map(c=>`<li>${num(c)}<span><b>${CARDS[c][0]}:</b> ${CARDS[c][4]}</span></li>`).join('')}</ul></section>`:'';
 
 const sample=()=>({sample:true,view:'play',live:true,round:3,turn:9,cur:3,zero:1,log:[[1,20,[131,204,178,166,243,120]],[2,27,[285,391,322,248,467,203]]].map(([round,turns,t])=>({round,turns,ms:t.reduce((a,b)=>a+b)*1000,by:Object.fromEntries(t.map((v,i)=>[i+1,v*1000]))})),players:[
   ['Ann','The Naalu Collective','Green',3,1,1],['Ben','The Federation of Sol','Blue',1,1],['Cleo','The Emirates of Hacan','Yellow',5],['Dev','The Barony of Letnev','Red',6,1],['Eve','The Universities of Jol-Nar','Purple',7],['Finn','The Winnu','Orange',8,1]
@@ -264,13 +277,13 @@ const recover=()=>{
 };
 const load=d=>{if(!s&&Array.isArray(d?.s?.players))take(d)};
 const dump=()=>({s,hist,scores,rev,old,clk:{base:gt(),run:!!clk.at,t:Date.now()}});
-try{load(JSON.parse(localStorage.getItem(KEY)))}catch{}
-load(window.claude?.hot?.data);
+if(!demo){try{load(JSON.parse(localStorage.getItem(KEY)))}catch{}load(window.claude?.hot?.data)}
 window.claude?.hot?.snapshot?.(dump);
 if(!s){s=sample();scores={'The Naalu Collective':4,'The Federation of Sol':6,'The Emirates of Hacan':5,'The Barony of Letnev':3,'The Universities of Jol-Nar':5,'The Winnu':2}}
 s.since??=gt();
 
 const sync=()=>{ // picks up a newer game from another tab
+  if(demo)return false;
   try{
     const d=JSON.parse(localStorage.getItem(KEY));
     if(!Array.isArray(d?.s?.players))return false;
@@ -281,7 +294,7 @@ const sync=()=>{ // picks up a newer game from another tab
     return true;
   }catch{return false}
 };
-const save=()=>{if(sync())return;saved=gt();try{localStorage.setItem(KEY,JSON.stringify(dump()))}catch{}};
+const save=()=>{if(demo||sync())return;saved=gt();try{localStorage.setItem(KEY,JSON.stringify(dump()))}catch{}};
 const changed=()=>{rev=Math.max(Date.now(),rev+1);save()};
 const order=()=>turnOrder(s.players,s.zero);
 const cur=()=>s.players.find(p=>p.id===s.cur);
@@ -426,7 +439,7 @@ const tile=n=>`<svg viewBox="-3 -3 206 180" role="img" aria-label="Turn order ${
 <path d="M50 0H150L200 87L150 174H50L0 87Z" fill="none" stroke="var(--b)" stroke-width="5"/>
 <text x="100" y="112" text-anchor="middle" fill="#fff" font-size="100" style="font-family:var(--head)">${n}</text></svg>`;
 
-const bar=(title,sub,btns)=>`<header><p class="brand"><b>TWILIGHT IMPERIUM</b>: Turn Tracker</p><button id="undo" data-a="undo" ${hist.length?'':'disabled'}>Undo</button>${standalone?'<button id="save">Save</button>':''}<label class="btn">${s.view==='play'?'Load':'Load game or ti4score'}<input class="sr" type="file" id="import" aria-label="Load game or ti4score" accept=".json,application/json"></label>${btns}<h1><span>${title}</span><span>${sub}</span></h1></header>${msg?`<p class="note${bad?' bad':''}" role="status">${esc(msg)}</p>`:''}`;
+const bar=(title,sub,btns)=>`<header><p class="brand"><b>TWILIGHT IMPERIUM</b>: Turn Tracker</p><button id="undo" data-a="undo" ${hist.length?'':'disabled'}>Undo</button>${standalone&&!demo?'<button id="save">Save</button>':''}${demo?'':`<label class="btn">${s.view==='play'?'Load':'Load game or ti4score'}<input class="sr" type="file" id="import" aria-label="Load game or ti4score" accept=".json,application/json"></label>`}${btns}${demo?`<a class="btn" id="exit" href="${esc(location.pathname)}">Exit demo</a>`:'<button id="game" data-a="game">New game</button>'}<h1><span>${title}</span><span>${sub}</span></h1></header>${msg?`<p class="note${bad?' bad':''}" role="status">${esc(msg)}</p>`:''}`;
 
 function play(){
   const o=order(),p=cur(),left=p&&unplayed(p),live=p?active(p):[],nx=p&&nextUp(o,p.id),pos=id=>o.findIndex(q=>q.id===id)+1;
@@ -439,16 +452,17 @@ function play(){
   </section>`:`<section class="now" style="--c:#000;--b:var(--act)"><h2>Everyone has passed</h2><p>Round ${s.round} took ${s.turn-1} turns and ${fmt(roundMs())}. Score objectives, then pick new strategy cards.</p><div class="go"><button class="main" id="round" data-a="round">Start round ${s.round+1}</button></div></section>`;
   $('say').textContent=p?`Turn ${s.turn}: ${plain(p)}, number ${pos(p.id)} in turn order`:'Everyone has passed';
   const held=o.flatMap(q=>q.cards).sort((a,b)=>a-b),done=held.filter(c=>o.some(q=>q.used.includes(c))),out=o.filter(q=>q.passed).length;
+  const people=(title,list)=>`<p class="in"><b>${title}:</b> ${list.map(q=>esc(q.name||plain(q))).join(', ')||'Nobody'}</p>`;
   const group=(title,list,cls)=>`<p class="grp ${cls}"><b>${title}</b>${list.map(c=>`<span>${num(c)}${CARDS[c][0]}</span>`).join('')||'None'}</p>`;
-  return bar(`Round: ${s.round}`,p?`Turn: ${s.turn}`:'Action phase over',`<button id="setup" data-a="setup" aria-label="Edit players">Edit</button><button id="game" data-a="game">New game</button>`)
-    +(s.sample?'<p class="note">This is a sample game. Press New game to enter your players or import them from ti4score.</p>':'')
-    +`<main class="play">${now}<div class="side"><div class="count"><span><b>${o.length-out}</b> still playing, <b>${out}</b> passed</span>${p?`<button id="pause" data-a="pause" aria-keyshortcuts="P" ${clk.at?'':'class="main"'}>Round <b class="tm" id="rt">${fmt(roundMs())}</b> ${clk.at?'Pause':'Resume'}<kbd>P</kbd></button>`:`<span>Round <b class="tm">${fmt(roundMs())}</b></span>`}</div><ol class="order" aria-label="Turn order">${o.map((q,i)=>`<li class="${q.passed?'out':q===p?'cur':q.id===nx?'nxt':''}" style="${pc(q)}" ${q===p?'aria-current="true"':''}><span class="hex">${i+1}</span><div><strong>${name(q)}</strong><br>${pname(q)}<span class="tm">${fmt(spent(q))}</span> <small>${q.id===s.zero?'0 token, ':''}${q.cards.map(c=>q.used.includes(c)?`<s>${c} ${CARDS[c][0]}</s>`:`${c} ${CARDS[c][0]}`).join(', ')}</small></div><span class="end">${vp(q)}<span class="st">${q.passed?'Passed':q===p?'Now':q.id===nx?'Next':'Playing'}</span></span></li>`).join('')}</ol>${group('Not played yet',held.filter(c=>!done.includes(c)),'')}${group('Played',done,'done')}</div></main>`+stats()+allRules();
+  return bar(`Round: ${s.round}`,p?`Turn: ${s.turn}`:'Action phase over',`<button id="setup" data-a="setup" aria-label="Edit players">Edit</button>`)
+    +(demo?'<p class="note">This is a demo with made-up players. Nothing here is saved, and your own game is not affected.</p>':s.sample?'<p class="note">This is a sample game. Press New game to enter your players or import them from ti4score.</p>':'')
+    +`<main class="play">${now}<div class="side"><div class="count"><span><b>${o.length-out}</b> still playing, <b>${out}</b> passed</span>${p?`<button id="pause" data-a="pause" aria-keyshortcuts="P" ${clk.at?'':'class="main"'}>Round <b class="tm" id="rt">${fmt(roundMs())}</b> ${clk.at?'Pause':'Resume'}<kbd>P</kbd></button>`:`<span>Round <b class="tm">${fmt(roundMs())}</b></span>`}</div><ol class="order" aria-label="Turn order">${o.map((q,i)=>`<li class="${q.passed?'out':q===p?'cur':q.id===nx?'nxt':''}" style="${pc(q)}" ${q===p?'aria-current="true"':''}><span class="hex">${i+1}</span><div><strong>${name(q)}</strong><br>${pname(q)}<span class="tm">${fmt(spent(q))}</span> <small>${q.id===s.zero?'0 token, ':''}${q.cards.map(c=>q.used.includes(c)?`<s>${c} ${CARDS[c][0]}</s>`:`${c} ${CARDS[c][0]}`).join(', ')}</small></div><span class="end">${vp(q)}<span class="st">${q.passed?'Passed':q===p?'Now':q.id===nx?'Next':'Playing'}</span></span></li>`).join('')}</ol>${people('Still playing',o.filter(q=>!q.passed))}${people('Passed',o.filter(q=>q.passed))}${group('Not played yet',held.filter(c=>!done.includes(c)),'')}${group('Played',done,'done')}</div>${later(held.filter(c=>!done.includes(c)))}</main>`+stats()+allRules()+(standalone&&!demo?'<p class="demo"><a id="demo" href="?demo" target="_blank" rel="noopener">Open a demo with sample players</a></p>':'');
 }
 
 function setup(){
   const n=s.players.length,max=cardsEach(n),need=s.live?1:max,short=s.players.filter(p=>p.cards.length<need);
   $('say').textContent='';
-  return bar(`Round: ${s.round}`,`Pick ${max===2?'two cards':'one card'} each`,`<button id="game" data-a="game">New game</button>`)
+  return bar(`Round: ${s.round}`,`Pick ${max===2?'two cards':'one card'} each`,'')
     +`<main class="setup">${s.players.map(p=>`<section class="pl" style="${pc(p)}"><div class="id">${p.faction?`<h2>${name(p)}</h2>`:''}
       <select id="color${p.id}" data-c="color" data-id="${p.id}" aria-label="Colour">${Object.keys(COLORS).map(c=>`<option ${c===p.color?'selected':''}>${c}</option>`).join('')}</select>
       <input id="name${p.id}" data-name="${p.id}" value="${esc(p.name)}" maxlength="40" placeholder="Name" aria-label="Name" autocomplete="off">
