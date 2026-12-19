@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const src = fs.readFileSync(new URL('index.html', import.meta.url), 'utf8').match(/<script id="logic">([\s\S]*?)<\/script>/)[1];
-const { turnOrder, nextUp, cardsEach, fromTi4score, sameGame } = new Function(src + ';return{turnOrder,nextUp,cardsEach,fromTi4score,sameGame}')();
+const { turnOrder, nextUp, cardsEach, fromTi4score, sameGame, fmt } = new Function(src + ';return{turnOrder,nextUp,cardsEach,fromTi4score,sameGame,fmt}')();
 const P = (id, cards, passed = false) => ({ id, cards, passed });
 const ids = (ps, zero) => turnOrder(ps, zero).map(p => p.id);
 
@@ -34,4 +34,5 @@ const G = (...f) => f.map(faction => ({ faction }));
 assert.equal(sameGame(G('A', 'B'), G('A', 'B', 'C')), true);                    // a player was removed in the tracker
 assert.equal(sameGame(G('A', 'D'), G('A', 'B')), false);
 assert.equal(sameGame(G('', undefined), G('A')), false);                        // typed-in players never match
+assert.deepEqual([0, 59999, 65000, 3600000, 3723000, -5].map(fmt), ['0:00', '0:59', '1:05', '1:00:00', '1:02:03', '0:00']);
 console.log('ok');

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TI4 turn tracker</title>
-<meta name="claude:search" content="Turn tracker for one round of Twilight Imperium 4. Import players from a ti4score save file, link it live for scores, or enter them, pick strategy cards for 2 to 8 players, and it sorts them by initiative, shows each turn order number, steps through turns, passes and used cards, and shows what a strategy card does when it is activated. Space ends the turn and Ctrl+Enter activates a card. Dark glass panels over a nebula with orange buttons and rows in player colours. Also called an initiative tracker or action phase helper.">
+<meta name="claude:search" content="Turn tracker for one round of Twilight Imperium 4. Import players from a ti4score save file, link it live for scores, or enter them, pick strategy cards for 2 to 8 players, and it sorts them by initiative, shows each turn order number, steps through turns, passes and used cards, and shows what a strategy card does when it is activated. Clocks time each player, the turn and the round. Space ends the turn and Ctrl+Enter activates a card. Dark glass panels over a nebula with orange buttons and rows in player colours. Also called an initiative tracker or action phase helper.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bruno+Ace&family=Figtree:wght@400;600;700&family=Oranienbaum&display=swap">
 <style>
 :root{color-scheme:dark;--ink:#fff;--mute:#b4b8bb;--act:#f46221;--black:#010101;--head:"Bruno Ace",Audiowide,"Trebuchet MS",sans-serif}
@@ -71,7 +71,11 @@ b.n{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:
 .cur .st{background:var(--act);color:var(--black)}
 .nxt .st{background:#fff;color:var(--black)}
 .out .st{border:1px dashed #999;color:var(--mute)}
-.count{padding:0 0 6px}
+.count{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 0 6px;font-size:15px}
+.count button{padding:0 10px;flex:none}
+.tm{font-variant-numeric:tabular-nums;font-weight:700;margin-right:4px}
+.order .tm{font-size:15px}
+.who .turn{font-size:15px}.turn .tm{font-size:28px;line-height:1}
 .grp{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding-top:8px;font-size:14px}
 .grp>b{flex:1 0 100%}
 .grp span{display:inline-flex;align-items:center;gap:6px}
@@ -79,7 +83,7 @@ b.n{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:
 .done span{color:var(--mute);text-decoration:line-through}
 .done b.n{opacity:.5}
 .order .out .hex{background:#333;color:#fff}
-@media(max-width:700px){
+@media(max-width:899px){
 .end{flex-direction:column;align-items:flex-end;gap:1px;line-height:1.2}
 .end .vp b{font-size:16px}
 .end .st{font-size:13px;padding:1px 6px}
@@ -146,6 +150,7 @@ const nextUp=(order,cur)=>{
   return null;
 };
 const cardsEach=n=>n<=4?2:1;
+const fmt=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),two=n=>String(n).padStart(2,'0');return (h?h+':'+two(Math.floor(t/60)%60):Math.floor(t/60))+':'+two(t%60)};
 // ti4score.com export -> {round, players, zero}. It stores no strategy cards, so those are still picked by hand.
 const SCORE_COLORS={red:'Red',blue:'Blue',green:'Green',black:'Black',orange:'Orange',yellow:'Yellow',magenta:'Pink',purple:'Purple',white:'White',teal:'Teal'};
 // True when every faction in the tracker is also in the ti4score game (a player may have been removed here).
@@ -195,23 +200,34 @@ const allRules=()=>`<details id="ref"><summary id="refsum">All strategy cards</s
 
 const sample=()=>({sample:true,view:'play',live:true,round:3,turn:9,cur:3,zero:1,players:[
   ['Ann','The Naalu Collective','Green',3,1,1],['Ben','The Federation of Sol','Blue',1,1],['Cleo','The Emirates of Hacan','Yellow',5],['Dev','The Barony of Letnev','Red',6,1],['Eve','The Universities of Jol-Nar','Purple',7],['Finn','The Winnu','Orange',8,1]
-].map(([name,faction,color,card,used,passed],i)=>({id:i+1,name,faction,color,cards:[card],used:used?[card]:[],passed:!!passed}))});
+].map(([name,faction,color,card,used,passed],i)=>({id:i+1,name,faction,color,cards:[card],used:used?[card]:[],passed:!!passed,ms:[190,412,380,295,520,240][i]*1000}))});
 
+// Game time: stops while paused or closed. Turns store a start point on it, so undoing End turn gives that
+// player their clock back as if it never stopped.
+// ponytail: a sleeping laptop still counts, use Pause for breaks
+let clk={base:0,at:Date.now()}; // at: null when paused
+const gt=()=>clk.base+(clk.at?Date.now()-clk.at:0);
 let s,hist=[],msg='',bad=false,scores={}; // scores: faction -> points, kept out of s so Undo never rolls them back
-const load=d=>{if(!s&&Array.isArray(d?.s?.players)){s=d.s;hist=d.hist||[];scores=d.scores||{}}};
+const load=d=>{if(!s&&Array.isArray(d?.s?.players)){s=d.s;hist=d.hist||[];scores=d.scores||{};clk={base:d.clk?.base||0,at:d.clk?.run===false?null:Date.now()}}};
+const dump=()=>({s,hist,scores,clk:{base:gt(),run:!!clk.at}});
 try{load(JSON.parse(localStorage.getItem(KEY)))}catch{}
 load(window.claude?.hot?.data);
-window.claude?.hot?.snapshot?.(()=>({s,hist,scores}));
+window.claude?.hot?.snapshot?.(dump);
 if(!s){s=sample();scores={'The Naalu Collective':4,'The Federation of Sol':6,'The Emirates of Hacan':5,'The Barony of Letnev':3,'The Universities of Jol-Nar':5,'The Winnu':2}}
+s.since??=gt();
 
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({s,hist,scores}))}catch{}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(dump()))}catch{}};
 const order=()=>turnOrder(s.players,s.zero);
 const cur=()=>s.players.find(p=>p.id===s.cur);
 const unplayed=p=>p.cards.filter(c=>!p.used.includes(c));
 const active=p=>p.cards.filter(c=>p.used.includes(c)&&s.now?.includes(c)); // activated this turn
 const nextCard=p=>active(p).length?0:unplayed(p)[0]; // what Ctrl+Enter activates: one card per turn
-const clearRound=()=>{Object.assign(s,{view:'setup',live:false,turn:1,cur:null});for(const p of s.players)Object.assign(p,{cards:[],used:[],passed:false})};
-const advance=()=>{s.turn++;s.now=[];s.cur=nextUp(order(),s.cur)};
+const running=()=>cur()?gt()-s.since:0;
+const spent=p=>(p.ms||0)+(p===cur()?running():0);
+const roundMs=()=>s.players.reduce((n,p)=>n+spent(p),s.gone||0); // gone: time of players removed mid-round
+const bank=()=>{if(cur())cur().ms=spent(cur());s.since=gt()};
+const clearRound=()=>{Object.assign(s,{view:'setup',live:false,turn:1,cur:null,gone:0});for(const p of s.players)Object.assign(p,{cards:[],used:[],passed:false,ms:0})};
+const advance=()=>{bank();s.turn++;s.now=[];s.cur=nextUp(order(),s.cur)};
 
 const acts={
   use(n){const u=cur().used,i=u.indexOf(n);if(i<0){u.push(n);s.now=[...(s.now||[]),n]}else u.splice(i,1)},
@@ -222,8 +238,8 @@ const acts={
   game(){for(const p of s.players){p.faction='';if(s.sample)p.name=''}s.sample=false;s.round=1;s.zero=0;clearRound()},
   start(){
     s.view='play';
-    if(!s.live){s.live=true;s.turn=1;s.cur=order()[0].id}
-    else if(!cur()||cur().passed)s.cur=nextUp(order(),s.cur);
+    if(!s.live){s.live=true;s.turn=1;s.cur=order()[0].id;s.since=gt()}
+    else if(!cur()||cur().passed){s.cur=nextUp(order(),s.cur);s.since=gt()}
   },
   pick(v){
     const [id,n]=v.split('-').map(Number),p=s.players.find(p=>p.id===id),i=p.cards.indexOf(n);
@@ -236,7 +252,8 @@ const acts={
     for(const p of s.players)p.cards=p.cards.slice(0,cardsEach(s.players.length));
   },
   remove(id){
-    if(s.cur===id)s.cur=nextUp(order(),id);
+    if(s.cur===id){bank();s.cur=nextUp(order(),id)}
+    s.gone=(s.gone||0)+(s.players.find(p=>p.id===id).ms||0);
     if(s.zero===id)s.zero=0;
     s.players=s.players.filter(p=>p.id!==id);
   },
@@ -291,8 +308,10 @@ function importFile(f){
 
 function act(a,v,id){
   msg='';bad=false;
-  if(a==='undo'){
-    const now=s;s=hist.pop()||s;
+  if(['use','end','pass','start'].includes(a))clk.at??=Date.now(); // playing on ends a pause
+  if(a==='pause')clk={base:gt(),at:clk.at?null:Date.now()};
+  else if(a==='undo'){
+    const now=s;s=hist.pop()||s;s.since??=gt();
     for(const p of s.players)p.name=now.players.find(q=>q.id===p.id)?.name||p.name; // typing is not an undo step
   }else{
     hist=[...hist,structuredClone(s)].slice(-60);
@@ -315,18 +334,18 @@ const bar=(title,sub,btns)=>`<header><p class="brand"><b>TWILIGHT IMPERIUM</b>: 
 function play(){
   const o=order(),p=cur(),left=p&&unplayed(p),live=p?active(p):[],nx=p&&nextUp(o,p.id),pos=id=>o.findIndex(q=>q.id===id)+1;
   const now=p?`<section class="now" style="${pc(p)}">
-    <div class="who">${tile(pos(p.id))}<div><h2>${name(p)}</h2>${pname(p)}${vp(p)}<p>${nx===p.id?'Last player still in':`Next: ${pos(nx)} ${name(o[pos(nx)-1])}`}</p></div></div>
+    <div class="who">${tile(pos(p.id))}<div><h2>${name(p)}</h2>${pname(p)}${vp(p)}<p class="turn"><b class="tm" id="tt">${fmt(running())}</b> ${clk.at?'this turn':'paused'}</p><p>${nx===p.id?'Last player still in':`Next: ${pos(nx)} ${name(o[pos(nx)-1])}`}</p></div></div>
     <div class="cards">${p.cards.map(c=>`<button id="use${c}" data-a="use" data-v="${c}" aria-pressed="${p.used.includes(c)}" ${live.includes(c)?'class="live"':c===nextCard(p)?'aria-keyshortcuts="Control+Enter"':''}>${num(c)}<span>${p.used.includes(c)?'':'Activate '}${CARDS[c][0]}</span>${live.includes(c)?'active':p.used.includes(c)?'played':c===nextCard(p)?'<kbd>Ctrl+Enter</kbd>':''}</button>`).join('')}</div>
     <div class="go"><button class="main" id="end" data-a="end" aria-keyshortcuts="Space">End turn<kbd>Space</kbd></button><button id="pass" data-a="pass" ${left.length?'disabled aria-describedby="why"':''}>Pass</button></div>
     ${left.length?`<p id="why">Can't pass until ${left.map(c=>CARDS[c][0]).join(' and ')} ${left.length>1?'are':'is'} played.</p>`:''}
     ${live.length?`<div class="rules">${live.map(rule).join('')}</div>`:''}
-  </section>`:`<section class="now" style="--c:#000;--b:var(--act)"><h2>Everyone has passed</h2><p>Round ${s.round} took ${s.turn-1} turns. Score objectives, then pick new strategy cards.</p><div class="go"><button class="main" id="round" data-a="round">Start round ${s.round+1}</button></div></section>`;
+  </section>`:`<section class="now" style="--c:#000;--b:var(--act)"><h2>Everyone has passed</h2><p>Round ${s.round} took ${s.turn-1} turns and ${fmt(roundMs())}. Score objectives, then pick new strategy cards.</p><div class="go"><button class="main" id="round" data-a="round">Start round ${s.round+1}</button></div></section>`;
   $('say').textContent=p?`Turn ${s.turn}: ${plain(p)}, number ${pos(p.id)} in turn order`:'Everyone has passed';
   const held=o.flatMap(q=>q.cards).sort((a,b)=>a-b),done=held.filter(c=>o.some(q=>q.used.includes(c))),out=o.filter(q=>q.passed).length;
   const group=(title,list,cls)=>`<p class="grp ${cls}"><b>${title}</b>${list.map(c=>`<span>${num(c)}${CARDS[c][0]}</span>`).join('')||'None'}</p>`;
   return bar(`Round: ${s.round}`,p?`Turn: ${s.turn}`:'Action phase over',`<button id="setup" data-a="setup">Edit players</button><button id="game" data-a="game">New game</button>`)
     +(s.sample?'<p class="note">This is a sample game. Press New game to enter your players or import them from ti4score.</p>':'')
-    +`<main class="play">${now}<div class="side"><p class="count"><b>${o.length-out}</b> still playing, <b>${out}</b> passed</p><ol class="order" aria-label="Turn order">${o.map((q,i)=>`<li class="${q.passed?'out':q===p?'cur':q.id===nx?'nxt':''}" style="${pc(q)}" ${q===p?'aria-current="true"':''}><span class="hex">${i+1}</span><div><strong>${name(q)}</strong><br>${pname(q)}<small>${q.id===s.zero?'0 token, ':''}${q.cards.map(c=>q.used.includes(c)?`<s>${c} ${CARDS[c][0]}</s>`:`${c} ${CARDS[c][0]}`).join(', ')}</small></div><span class="end">${vp(q)}<span class="st">${q.passed?'Passed':q===p?'Now':q.id===nx?'Next':'Playing'}</span></span></li>`).join('')}</ol>${group('Not played yet',held.filter(c=>!done.includes(c)),'')}${group('Played',done,'done')}</div></main>`+allRules();
+    +`<main class="play">${now}<div class="side"><div class="count"><span><b>${o.length-out}</b> still playing, <b>${out}</b> passed</span>${p?`<button id="pause" data-a="pause" ${clk.at?'':'class="main"'}>Round <b class="tm" id="rt">${fmt(roundMs())}</b> ${clk.at?'Pause':'Resume'}</button>`:`<span>Round <b class="tm">${fmt(roundMs())}</b></span>`}</div><ol class="order" aria-label="Turn order">${o.map((q,i)=>`<li class="${q.passed?'out':q===p?'cur':q.id===nx?'nxt':''}" style="${pc(q)}" ${q===p?'aria-current="true"':''}><span class="hex">${i+1}</span><div><strong>${name(q)}</strong><br>${pname(q)}<span class="tm">${fmt(spent(q))}</span> <small>${q.id===s.zero?'0 token, ':''}${q.cards.map(c=>q.used.includes(c)?`<s>${c} ${CARDS[c][0]}</s>`:`${c} ${CARDS[c][0]}`).join(', ')}</small></div><span class="end">${vp(q)}<span class="st">${q.passed?'Passed':q===p?'Now':q.id===nx?'Next':'Playing'}</span></span></li>`).join('')}</ol>${group('Not played yet',held.filter(c=>!done.includes(c)),'')}${group('Played',done,'done')}</div></main>`+allRules();
 }
 
 function setup(){
@@ -354,6 +373,15 @@ function render(){
 $('app').addEventListener('click',e=>{if(e.target.closest('#mark')){e.preventDefault();msg='Drag that button to your bookmarks bar, then click it on ti4score.com/play.';return render()}const b=e.target.closest('[data-a]');if(b)act(b.dataset.a,isNaN(b.dataset.v)?b.dataset.v:+b.dataset.v)});
 $('app').addEventListener('change',e=>{const d=e.target.dataset;if(e.target.files?.[0])return importFile(e.target.files[0]);if(d.c)act(d.c,e.target.value,+d.id)});
 $('app').addEventListener('input',e=>{const id=+e.target.dataset.name;if(id){s.players.find(p=>p.id===id).name=e.target.value.trim();save()}});
+// Only the clock text changes between renders, so focus and typing are left alone.
+setInterval(()=>{
+  const put=(e,ms)=>{if(e)e.textContent=fmt(ms)},p=cur();
+  if(!p)return;
+  put($('rt'),roundMs());put($('tt'),running());put(document.querySelector('.order .cur .tm'),spent(p));
+},500);
+addEventListener('pagehide',save);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+
 // Space always ends the turn, even with another button focused (Enter still presses that one). Ctrl+Enter activates a card.
 for(const type of ['keydown','keyup'])addEventListener(type,e=>{
   const ctrl=e.ctrlKey||e.metaKey,space=e.code==='Space'&&!ctrl,enter=e.key==='Enter'&&ctrl;

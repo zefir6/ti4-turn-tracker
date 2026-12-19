@@ -14,6 +14,7 @@ Then open http://localhost:8080, or use this computer's IP address from other de
 - Sorted by lowest strategy card, with the Naalu 0 token first
 - Imports players, factions, colours and the round from a [ti4score](https://ti4score.com) save (Load Game, then Export Selected Game). Those saves don't include strategy cards, so you pick them here.
 - Fits half a screen: who is up, next, still playing or passed, and which strategy cards are played or still to come
+- Clocks for each player, the current turn and the whole round, with a pause button. Time while the tracker is closed isn't counted
 - Space ends the turn, and Ctrl+Enter (or Cmd+Enter) activates the current player's next unplayed strategy card
 - Press Activate on a strategy card to mark it played and see its summary for that turn, or open the full list at the bottom: the Prophecy of Kings set, with Construction and Warfare from Thunder's Edge
 - The game is saved in your browser only
