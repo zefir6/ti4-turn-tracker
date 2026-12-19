@@ -2,7 +2,9 @@
 
 Tracks turns within one round of Twilight Imperium 4: who is up, each player's number in the turn order, played strategy cards and passes.
 
-Open `index.html` in a browser, or serve it to everyone at the table with Docker:
+**Use it here: https://zefir6.github.io/ti4-turn-tracker/**
+
+It is a single page with nothing to install. You can also download `index.html` and open it, or host it yourself with Docker:
 
 ```sh
 docker compose up -d --build
@@ -21,7 +23,7 @@ Then open http://localhost:8080, or use this computer's IP address from other de
 
 ## Live scores from ti4score
 
-Needs the hosted version (Docker above), because browsers don't let one site read another's storage.
+Works on the online version or your own Docker one, but not from a downloaded file. Browsers don't let one site read another's storage, so a bookmark passes the game across.
 
 1. In the tracker, press New game or Edit players and open "Live scores from ti4score".
 2. Drag the "TI4 turns" button to your bookmarks bar.
