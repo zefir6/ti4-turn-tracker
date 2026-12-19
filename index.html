@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TI4 turn tracker</title>
-<meta name="claude:search" content="Turn tracker for one round of Twilight Imperium 4. Import players from a ti4score save file or enter them, pick strategy cards for 2 to 8 players, and it sorts them by initiative, shows each turn order number, and steps through turns, passes and used cards. Dark glass panels over a nebula with orange buttons and rows in player colours. Also called an initiative tracker or action phase helper.">
+<meta name="claude:search" content="Turn tracker for one round of Twilight Imperium 4. Import players from a ti4score save file or enter them, pick strategy cards for 2 to 8 players, and it sorts them by initiative, shows each turn order number, steps through turns, passes and used cards, and shows what each strategy card does. Dark glass panels over a nebula with orange buttons and rows in player colours. Also called an initiative tracker or action phase helper.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bruno+Ace&family=Figtree:wght@400;600;700&family=Oranienbaum&display=swap">
 <style>
 :root{color-scheme:dark;--ink:#fff;--mute:#b4b8bb;--act:#f46221;--black:#010101;--head:"Bruno Ace",Audiowide,"Trebuchet MS",sans-serif}
@@ -60,6 +60,15 @@ b.n{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:
 .order .out{opacity:.6}
 .order .out .hex{background:#333;color:#fff}
 @media(min-width:900px){.play{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.now{padding:32px 3vw;gap:28px}}
+
+/* card text */
+.rules{display:grid;gap:16px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+h3{display:flex;align-items:center;gap:10px;margin:0 0 6px;font-size:18px}
+.rule p+p{margin-top:6px}
+.rule i{font-style:normal;color:#ffb899}
+details{border-top:1px solid #333;padding:0 16px}
+summary{min-height:48px;display:list-item;padding:12px 0;color:var(--act);cursor:pointer}
+details .rules{padding:4px 0 20px}
 
 /* strategy phase */
 .setup{width:100%;max-width:1240px;margin:0 auto;padding:0 8px 24px;display:grid}
@@ -117,7 +126,17 @@ function fromTi4score(text){
 
 <script>
 {
-const CARDS=[,['Leadership','#c92a34','#fff'],['Diplomacy','#e8792b','#17131f'],['Politics','#ecc62f','#17131f'],['Construction','#1f7d3f','#fff'],['Trade','#1fa89c','#17131f'],['Warfare','#62b5e6','#17131f'],['Technology','#2b5cc4','#fff'],['Imperial','#7a3fb0','#fff']];
+// name, fill, ink, primary, secondary. PoK cards, with Construction and Warfare from Thunder's Edge.
+const CARDS=[,
+  ['Leadership','#c92a34','#fff',"Gain 3 command tokens. Then spend any amount of influence to gain 1 command token per 3 influence.","Spend any amount of influence to gain 1 command token per 3 influence."],
+  ['Diplomacy','#e8792b','#17131f',"Choose 1 system (not Mecatol Rex) containing a planet you control; each other player places a command token from reinforcements there. Then ready up to 2 exhausted planets you control.","Ready up to 2 exhausted planets you control."],
+  ['Politics','#ecc62f','#17131f',"Choose a player other than the speaker; they gain the speaker token. Draw 2 action cards. Look at the top 2 agenda cards and put each on top or bottom of the deck, in any order.","Draw 2 action cards."],
+  ['Construction','#1f7d3f','#fff',"Either place 1 structure (PDS or space dock) on a planet you control, or use the PRODUCTION ability of 1 of your space docks. Then place 1 structure on a planet you control.","Place 1 structure on a planet you control (the token is not placed in a system)."],
+  ['Trade','#1fa89c','#17131f',"Gain 3 trade goods. Replenish commodities. Choose any number of other players; they use this card's secondary without spending a command token.","Replenish commodities."],
+  ['Warfare','#62b5e6','#17131f',"Perform a tactical action in any system without placing a command token, even if your token is already there; the system still counts as activated. You may redistribute your command tokens before and after this action.","Use the PRODUCTION abilities of units in your home system."],
+  ['Technology','#2b5cc4','#fff',"Research 1 technology. Then you may spend 6 resources to research 1 more.","Spend 4 resources to research 1 technology."],
+  ['Imperial','#7a3fb0','#fff',"Immediately score 1 public objective if you fulfill its requirements. Then gain 1 VP if you control Mecatol Rex; otherwise draw 1 secret objective.","Draw 1 secret objective."],
+];
 const COLORS={Red:['#e5202b','#fff'],Blue:['#2459e8','#fff'],Green:['#16802f','#fff'],Yellow:['#ffe100','#010101'],Purple:['#8a2fc0','#fff'],Orange:['#ff8a14','#010101'],Pink:['#ff4df0','#010101'],Black:['#2b2b2b','#fff','#8f8f8f'],White:['#f2f2f2','#010101'],Teal:['#14b3ab','#010101']}; // fill, ink, outline if the fill is too dark
 const KEY='ti4-turns';
 const $=id=>document.getElementById(id);
@@ -127,6 +146,8 @@ const pname=p=>p.faction&&p.name?`<span class="pname">${esc(p.name)}</span>`:'';
 const pc=p=>{const [c,on,b=c]=COLORS[p.color];return `--c:${c};--on:${on};--b:${b}`};
 const kc=n=>`--k:${CARDS[n][1]};--kon:${CARDS[n][2]}`;
 const num=n=>`<b class="n" style="${kc(n)}">${n}</b>`;
+const rule=(n,head=true)=>`<section class="rule">${head?`<h3>${num(n)}${CARDS[n][0]}</h3>`:''}<p><b>Primary:</b> ${CARDS[n][3]}</p><p><b>Secondary</b> <i>(${n===1?'no strategy token':'1 strategy token'})</i><b>:</b> ${CARDS[n][4]}</p></section>`;
+const allRules=()=>`<details id="ref"><summary id="refsum">All strategy cards</summary><div class="rules">${CARDS.map((_,n)=>rule(n)).join('')}</div></details>`;
 
 const sample=()=>({sample:true,view:'play',live:true,round:3,turn:9,cur:3,zero:1,players:[
   ['Ann','The Naalu Collective','Green',3,1,1],['Ben','The Federation of Sol','Blue',1,1],['Cleo','The Emirates of Hacan','Yellow',5],['Dev','The Barony of Letnev','Red',6,1],['Eve','The Universities of Jol-Nar','Purple',7],['Finn','The Winnu','Orange',8,1]
@@ -221,12 +242,13 @@ function play(){
     <div class="who">${tile(pos(p.id))}<div><h2>${name(p)}</h2>${pname(p)}<p>${nx===p.id?'Last player still in':`Next: ${pos(nx)} ${name(o[pos(nx)-1])}`}</p></div></div>
     <div class="cards">${p.cards.map(c=>`<button id="use${c}" data-a="use" data-v="${c}" aria-pressed="${p.used.includes(c)}">${num(c)}<span>${CARDS[c][0]}</span>${p.used.includes(c)?'played':'tap when played'}</button>`).join('')}</div>
     <div class="go"><button class="main" id="end" data-a="end">End turn</button><button id="pass" data-a="pass" ${left.length?'disabled aria-describedby="why"':''}>Pass</button></div>
-    ${left.length?`<p id="why">Can't pass until ${left.map(c=>CARDS[c][0]).join(' and ')} is played.</p>`:''}
+    ${left.length?`<p id="why">Can't pass until ${left.map(c=>CARDS[c][0]).join(' and ')} ${left.length>1?'are':'is'} played.</p>`:''}
+    <div class="rules">${p.cards.map(c=>rule(c,p.cards.length>1)).join('')}</div>
   </section>`:`<section class="now" style="--c:#000;--b:var(--act)"><h2>Everyone has passed</h2><p>Round ${s.round} took ${s.turn-1} turns. Score objectives, then pick new strategy cards.</p><div class="go"><button class="main" id="round" data-a="round">Start round ${s.round+1}</button></div></section>`;
   $('say').textContent=p?`Turn ${s.turn}: ${plain(p)}, number ${pos(p.id)} in turn order`:'Everyone has passed';
   return bar(`Round: ${s.round}`,p?`Turn: ${s.turn}`:'Action phase over',`<button id="setup" data-a="setup">Edit players</button><button id="game" data-a="game">New game</button>`)
     +(s.sample?'<p class="note">This is a sample game. Press New game to enter your players or import them from ti4score.</p>':'')
-    +`<main class="play">${now}<ol class="order" aria-label="Turn order">${o.map((q,i)=>`<li class="${q.passed?'out':q===p?'cur':''}" style="${pc(q)}" ${q===p?'aria-current="true"':''}><span class="hex">${i+1}</span><div><strong>${name(q)}</strong>${pname(q)}<small>${q.id===s.zero?'0 token, ':''}${q.cards.map(c=>q.used.includes(c)?`<s>${c} ${CARDS[c][0]}</s>`:`${c} ${CARDS[c][0]}`).join(', ')}</small></div><span>${q.passed?'Passed':q===p?'Now':q.id===nx?'Next':''}</span></li>`).join('')}</ol></main>`;
+    +`<main class="play">${now}<ol class="order" aria-label="Turn order">${o.map((q,i)=>`<li class="${q.passed?'out':q===p?'cur':''}" style="${pc(q)}" ${q===p?'aria-current="true"':''}><span class="hex">${i+1}</span><div><strong>${name(q)}</strong>${pname(q)}<small>${q.id===s.zero?'0 token, ':''}${q.cards.map(c=>q.used.includes(c)?`<s>${c} ${CARDS[c][0]}</s>`:`${c} ${CARDS[c][0]}`).join(', ')}</small></div><span>${q.passed?'Passed':q===p?'Now':q.id===nx?'Next':''}</span></li>`).join('')}</ol></main>`+allRules();
 }
 
 function setup(){
@@ -241,12 +263,13 @@ function setup(){
     <div class="foot"><button id="add" data-a="add" ${n>=8?'disabled':''}>Add player</button>
       <label>Naalu 0 token <select id="zero" data-c="zero"><option value="0">Not in play</option>${s.players.map(p=>`<option value="${p.id}" ${p.id===s.zero?'selected':''}>${name(p)}</option>`).join('')}</select></label>
       ${short.length?`<span>Still to pick: ${short.map(name).join(', ')}</span>`:''}
-      <button class="main" id="start" data-a="start" ${short.length?'disabled':''}>${s.live?'Back to round':'Start round'}</button></div></main>`;
+      <button class="main" id="start" data-a="start" ${short.length?'disabled':''}>${s.live?'Back to round':'Start round'}</button></div></main>`+allRules();
 }
 
 function render(){
-  const f=document.activeElement?.id;
+  const f=document.activeElement?.id,open=$('ref')?.open;
   $('app').innerHTML=s.view==='setup'?setup():play();
+  $('ref').open=!!open;
   if(f)$(f)?.focus({preventScroll:true});
 }
 
