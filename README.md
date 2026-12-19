@@ -2,7 +2,13 @@
 
 Tracks turns within one round of Twilight Imperium 4: who is up, each player's number in the turn order, played strategy cards and passes.
 
-Open `index.html` in a browser. There is no build step and nothing to install.
+Open `index.html` in a browser, or serve it to everyone at the table with Docker:
+
+```sh
+docker compose up -d --build
+```
+
+Then open http://localhost:8080, or use this computer's IP address from other devices on the same network. To update, run `git pull` and the same command again. To use another port, put `PORT=9000` in a `.env` file.
 
 - 2 to 8 players, with two strategy cards each at 4 players or fewer
 - Sorted by lowest strategy card, with the Naalu 0 token first

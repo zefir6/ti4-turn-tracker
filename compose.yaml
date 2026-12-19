@@ -1,0 +1,9 @@
+services:
+  tracker:
+    build:
+      dockerfile_inline: |
+        FROM nginx:alpine
+        COPY index.html /usr/share/nginx/html/
+    ports:
+      - "${PORT:-8080}:80"
+    restart: unless-stopped
