@@ -17,15 +17,15 @@ Then open http://localhost:8080, or use this computer's IP address from other de
 - Imports players, factions, colours and the round from a [ti4score](https://ti4score.com) save (Load Game, then Export Selected Game). Those saves don't include strategy cards, so you pick them here.
 - Fits half a screen: who is up, next, still playing or passed, and which strategy cards are played or still to come
 - Clocks for each player, the current turn and the whole round, with a pause button. Time while the tracker is closed isn't counted
-- Space ends the turn, and Ctrl+Enter (or Cmd+Enter) activates the current player's next unplayed strategy card
+- Space ends the turn, Enter activates the current player's next unplayed strategy card, and P or Pause stops and restarts the clocks
 - Press Activate on a strategy card to mark it played and see its summary for that turn, or open the full list at the bottom: the Prophecy of Kings set, with Construction and Warfare from Thunder's Edge
-- The game is saved in your browser only
+- The game saves itself in your browser, at the address you opened it from. Press Save to download it as a file, and load that file on any other address or computer. Loaded games start paused
 
 ## Live scores from ti4score
 
 Works on the online version or your own Docker one, but not from a downloaded file. Browsers don't let one site read another's storage, so a bookmark passes the game across.
 
-1. In the tracker, press New game or Edit players and open "Live scores from ti4score".
+1. In the tracker, press New game or Edit and open "Live scores from ti4score".
 2. Drag the "TI4 turns" button to your bookmarks bar.
 3. Open your game on https://ti4score.com/play and click the bookmark there.
 
