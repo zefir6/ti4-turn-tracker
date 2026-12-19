@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TI4 turn tracker</title>
+<meta name="claude:search" content="Turn tracker for one round of Twilight Imperium 4. Import players from a ti4score save file or enter them, pick strategy cards for 2 to 8 players, and it sorts them by initiative, shows each turn order number, and steps through turns, passes and used cards. Dark glass panels over a nebula with orange buttons and rows in player colours. Also called an initiative tracker or action phase helper.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bruno+Ace&family=Figtree:wght@400;600;700&family=Oranienbaum&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#fff;--mute:#b4b8bb;--act:#f46221;--black:#010101;--head:"Bruno Ace",Audiowide,"Trebuchet MS",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;padding:8px;background:#00070a;color:var(--ink);font:16px/1.45 Figtree,"Proxima Nova",system-ui,sans-serif;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(34% 60% at 34% 60%,#000 55%,#0000),radial-gradient(22% 26% at 36% 58%,#8a4a1c,#0000),radial-gradient(60% 75% at 72% 8%,#47827a,#0000 75%),radial-gradient(45% 60% at 0 12%,#1d4f8c,#0000),radial-gradient(40% 45% at 100% 85%,#27406e,#0000),#00070a}
+#app{min-height:100%;display:flex;flex-direction:column;background:rgb(1 1 1/.72);border:1px solid var(--black)}
+h1,h2,p,ol{margin:0;padding:0}
+h1{flex:1 0 100%;display:flex;justify-content:center;font:400 clamp(22px,3vw,32px)/1.2 var(--head)}
+h1 span{padding:4px clamp(8px,2vw,16px)}
+h1 span:first-child{flex:none}
+h1 span+span{border-left:1px solid #555}
+h2{font-weight:700;line-height:1.1;overflow-wrap:anywhere}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 8px 12px}
+.brand{margin-right:auto;font:400 18px var(--head)}
+.brand b{font:400 22px Oranienbaum,"Bodoni MT",serif}
+button,select,input,.btn{font:inherit;color:var(--act);background:rgb(1 1 1/.5);border:1px solid rgb(244 98 33/.5);border-radius:4px;min-height:44px;padding:0 14px}
+button,.btn{cursor:pointer}
+.btn{display:inline-flex;align-items:center;position:relative}
+button:hover:enabled,.btn:hover{border-color:var(--act)}
+button:disabled{opacity:.4;cursor:not-allowed}
+.main{background:var(--act);color:var(--black);border-color:var(--act)}
+:focus-visible,.btn:focus-within{outline:3px solid #fff;outline-offset:2px}
+.note{padding:0 16px 12px;text-align:center}
+.note.bad{color:#ff9d7a}
+.sr{position:absolute;width:1px;height:1px;min-height:0;padding:0;overflow:hidden;clip-path:inset(50%)}
+.pname{font:400 15px var(--head)}
+
+/* action phase */
+.play{flex:1;display:grid;gap:16px;padding:0 8px 8px;grid-template-columns:minmax(0,1fr)}
+.now{border:2px solid var(--b);background:color-mix(in srgb,var(--c) 20%,rgb(1 1 1/.7));padding:20px 16px;display:grid;gap:20px;align-content:center}
+.who{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:20px;align-items:center}
+.who svg{width:100%;display:block}
+.now h2{font-size:clamp(24px,3.6vw,44px)}
+.who p{margin-top:8px}
+.who .pname{font-size:20px}
+.cards,.go{display:flex;flex-wrap:wrap;gap:8px}
+.cards button{display:flex;align-items:center;gap:10px;padding:0 14px 0 6px}
+.cards span{color:var(--ink);font-weight:700}
+.cards button[aria-pressed=true]{border-style:dashed}
+.cards button[aria-pressed=true] span{text-decoration:line-through;font-weight:400}
+.go button{flex:1 1 140px;min-height:60px;font-size:24px}
+b.n{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:4px;background:var(--k);color:var(--kon);font:400 18px/1 var(--head);flex:none}
+.order{list-style:none;display:grid;align-content:start}
+.order li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:14px;align-items:center;padding:8px 14px 8px 8px;border:1px solid var(--b);background:color-mix(in srgb,var(--c) 12%,rgb(1 1 1/.7))}
+.hex{width:64px;aspect-ratio:200/174;display:grid;place-items:center;background:var(--c);color:var(--on);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);font:400 30px/1 var(--head)}
+.order strong{font-size:20px;line-height:1.2;overflow-wrap:anywhere}
+.order .pname,.order small{display:block}
+.order small{font-size:14px;color:var(--mute)}
+.order .cur{outline:2px solid var(--b);z-index:1;background:color-mix(in srgb,var(--c) 38%,var(--black))}
+.order .cur small{color:inherit}
+.order .out{opacity:.6}
+.order .out .hex{background:#333;color:#fff}
+@media(min-width:900px){.play{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.now{padding:32px 3vw;gap:28px}}
+
+/* strategy phase */
+.setup{width:100%;max-width:1240px;margin:0 auto;padding:0 8px 24px;display:grid}
+.pl{display:grid;gap:8px;padding:10px;border:1px solid var(--b);background:color-mix(in srgb,var(--c) 12%,rgb(1 1 1/.7))}
+.id{display:grid;grid-template-columns:108px minmax(0,1fr) 44px;gap:8px;align-content:center}
+.id h2{grid-column:1/-1;font-size:18px}
+.id select{background:var(--c);color:var(--on);border-color:var(--b);padding:0 8px}
+option{background:#111;color:#fff}
+.id input{color:var(--ink)}
+.id button{padding:0;font-size:22px}
+.pick{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;align-content:center}
+.pick button{padding:4px 0;color:var(--ink);background:color-mix(in srgb,var(--k) 22%,var(--black));border-color:var(--k);font:400 18px/1.2 var(--head)}
+.pick button[aria-pressed=true]{background:var(--k);color:var(--kon);box-shadow:0 0 0 2px #fff}
+.pick button:disabled{opacity:.3}
+.pick small{display:none;font:600 13px Figtree,sans-serif}
+.foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-top:14px}
+.foot label{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-right:auto}
+.foot .main{min-height:56px;padding:0 24px;font-size:24px}
+@media(max-width:700px){.brand{display:none}header{justify-content:flex-end}}
+@media(min-width:1000px){.pl{grid-template-columns:360px minmax(0,1fr)}.pick small{display:block}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<p class="sr" id="say" aria-live="polite"></p>
+
+<script id="logic">
+// Initiative = lowest strategy card held; the Naalu "0" token beats every card.
+const initiative=(p,zero)=>p.id===zero?0:Math.min(...p.cards);
+const turnOrder=(players,zero)=>[...players].sort((a,b)=>initiative(a,zero)-initiative(b,zero));
+// Next player after `cur` who has not passed (may be `cur` again), or null when all have.
+const nextUp=(order,cur)=>{
+  const i=order.findIndex(p=>p.id===cur);
+  for(let k=1;k<=order.length;k++){const p=order[(i+k)%order.length];if(!p.passed)return p.id}
+  return null;
+};
+const cardsEach=n=>n<=4?2:1;
+// ti4score.com export -> {round, players, zero}. It stores no strategy cards, so those are still picked by hand.
+const SCORE_COLORS={red:'Red',blue:'Blue',green:'Green',black:'Black',orange:'Orange',yellow:'Yellow',magenta:'Pink',purple:'Purple',white:'White',teal:'Teal'};
+function fromTi4score(text){
+  let d;
+  try{d=JSON.parse(text)}catch{throw Error("That file isn't valid JSON. Nothing was changed.")}
+  const list=d?.playerState?.players,round=d?.gameState?.currentRound;
+  if(!Array.isArray(list))throw Error("That file isn't a ti4score save. Nothing was changed.");
+  if(list.length<2||list.length>8)throw Error(`That save has ${list.length} players, but this tracker handles 2 to 8. Nothing was changed.`);
+  const str=v=>typeof v==='string'?v.trim().slice(0,40):'',free=new Set(Object.values(SCORE_COLORS));
+  const players=list.map(p=>{
+    const c=SCORE_COLORS[str(p?.color).toLowerCase()];
+    return {name:str(p?.name),faction:str(p?.faction?.name),color:free.delete(c)?c:''};
+  });
+  for(const p of players)if(!p.color){p.color=[...free][0];free.delete(p.color)}
+  return {round:Number.isInteger(round)&&round>0&&round<100?round:1,players,zero:list.findIndex(p=>p?.faction?.value==='Naalu')};
+}
+</script>
+
+<script>
+{
+const CARDS=[,['Leadership','#c92a34','#fff'],['Diplomacy','#e8792b','#17131f'],['Politics','#ecc62f','#17131f'],['Construction','#1f7d3f','#fff'],['Trade','#1fa89c','#17131f'],['Warfare','#62b5e6','#17131f'],['Technology','#2b5cc4','#fff'],['Imperial','#7a3fb0','#fff']];
+const COLORS={Red:['#e5202b','#fff'],Blue:['#2459e8','#fff'],Green:['#16802f','#fff'],Yellow:['#ffe100','#010101'],Purple:['#8a2fc0','#fff'],Orange:['#ff8a14','#010101'],Pink:['#ff4df0','#010101'],Black:['#2b2b2b','#fff','#8f8f8f'],White:['#f2f2f2','#010101'],Teal:['#14b3ab','#010101']}; // fill, ink, outline if the fill is too dark
+const KEY='ti4-turns';
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const plain=p=>p.faction||p.name||p.color,name=p=>esc(plain(p));
+const pname=p=>p.faction&&p.name?`<span class="pname">${esc(p.name)}</span>`:'';
+const pc=p=>{const [c,on,b=c]=COLORS[p.color];return `--c:${c};--on:${on};--b:${b}`};
+const kc=n=>`--k:${CARDS[n][1]};--kon:${CARDS[n][2]}`;
+const num=n=>`<b class="n" style="${kc(n)}">${n}</b>`;
+
+const sample=()=>({sample:true,view:'play',live:true,round:3,turn:9,cur:3,zero:1,players:[
+  ['Ann','The Naalu Collective','Green',3,1,1],['Ben','The Federation of Sol','Blue',1,1],['Cleo','The Emirates of Hacan','Yellow',5],['Dev','The Barony of Letnev','Red',6,1],['Eve','The Universities of Jol-Nar','Purple',7],['Finn','The Winnu','Orange',8,1]
+].map(([name,faction,color,card,used,passed],i)=>({id:i+1,name,faction,color,cards:[card],used:used?[card]:[],passed:!!passed}))});
+
+let s,hist=[],msg='',bad=false;
+const load=d=>{if(!s&&Array.isArray(d?.s?.players)){s=d.s;hist=d.hist||[]}};
+try{load(JSON.parse(localStorage.getItem(KEY)))}catch{}
+load(window.claude?.hot?.data);
+window.claude?.hot?.snapshot?.(()=>({s,hist}));
+s??=sample();
+
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({s,hist}))}catch{}};
+const order=()=>turnOrder(s.players,s.zero);
+const cur=()=>s.players.find(p=>p.id===s.cur);
+const unplayed=p=>p.cards.filter(c=>!p.used.includes(c));
+const clearRound=()=>{Object.assign(s,{view:'setup',live:false,turn:1,cur:null});for(const p of s.players)Object.assign(p,{cards:[],used:[],passed:false})};
+const advance=()=>{s.turn++;s.cur=nextUp(order(),s.cur)};
+
+const acts={
+  use(n){const u=cur().used,i=u.indexOf(n);i<0?u.push(n):u.splice(i,1)},
+  end:advance,
+  pass(){if(unplayed(cur()).length)return;cur().passed=true;advance()},
+  setup(){s.view='setup'},
+  round(){s.round++;clearRound()},
+  game(){for(const p of s.players){p.faction='';if(s.sample)p.name=''}s.sample=false;s.round=1;s.zero=0;clearRound()},
+  start(){
+    s.view='play';
+    if(!s.live){s.live=true;s.turn=1;s.cur=order()[0].id}
+    else if(!cur()||cur().passed)s.cur=nextUp(order(),s.cur);
+  },
+  pick(v){
+    const [id,n]=v.split('-').map(Number),p=s.players.find(p=>p.id===id),i=p.cards.indexOf(n);
+    if(i<0)p.cards=[...p.cards,n].slice(-cardsEach(s.players.length));else p.cards.splice(i,1);
+    p.used=p.used.filter(c=>p.cards.includes(c));
+  },
+  add(){
+    const free=Object.keys(COLORS).find(c=>!s.players.some(p=>p.color===c));
+    s.players.push({id:Math.max(...s.players.map(p=>p.id))+1,name:'',color:free,cards:[],used:[],passed:false});
+    for(const p of s.players)p.cards=p.cards.slice(0,cardsEach(s.players.length));
+  },
+  remove(id){
+    if(s.cur===id)s.cur=nextUp(order(),id);
+    if(s.zero===id)s.zero=0;
+    s.players=s.players.filter(p=>p.id!==id);
+  },
+  color(v,id){
+    const p=s.players.find(p=>p.id===id),other=s.players.find(p=>p.color===v);
+    if(other)other.color=p.color;
+    p.color=v;
+  },
+  zero(v){s.zero=+v},
+  load(d){
+    const id=Math.max(...s.players.map(p=>p.id))+1; // fresh ids, so Undo can't mix imported names into the old game
+    s={view:'setup',live:false,round:d.round,turn:1,cur:null,zero:d.zero<0?0:id+d.zero,players:d.players.map((p,i)=>({id:id+i,...p,cards:[],used:[],passed:false}))};
+  },
+};
+
+function importFile(f){
+  f.text().then(x=>{
+    const d=fromTi4score(x);act('load',d);
+    msg=`Imported ${d.players.length} players at round ${d.round}. ti4score doesn't save strategy cards, so pick them here.`;
+  }).catch(e=>{msg=e.message;bad=true}).then(render);
+}
+
+function act(a,v,id){
+  msg='';bad=false;
+  if(a==='undo'){
+    const now=s;s=hist.pop()||s;
+    for(const p of s.players)p.name=now.players.find(q=>q.id===p.id)?.name||p.name; // typing is not an undo step
+  }else{
+    hist=[...hist,structuredClone(s)].slice(-60);
+    acts[a](v,id);
+  }
+  save();render();
+}
+
+const tile=n=>`<svg viewBox="-3 -3 206 180" role="img" aria-label="Turn order ${n}">
+<defs><clipPath id="hx"><path d="M50 0H150L200 87L150 174H50L0 87Z"/></clipPath>
+<linearGradient id="pl" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="var(--c)"/><stop offset=".55" stop-color="#010101"/></linearGradient></defs>
+<g clip-path="url(#hx)"><path fill="#010101" d="M0 0H200V174H0Z"/>
+<g fill="#fff">${[[38,48,1.4],[61,20,1],[94,12,1.5],[139,18,1],[160,44,1.7],[178,82,1],[22,92,1],[48,78,.8],[150,70,.8],[168,108,1.2],[30,116,1.3]].map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>
+<circle cx="108" cy="236" r="112" fill="url(#pl)"/><path d="M0 208A112 112 0 0 1 108 124" fill="none" stroke="#fff" stroke-width="1.5" opacity=".7"/></g>
+<path d="M50 0H150L200 87L150 174H50L0 87Z" fill="none" stroke="var(--b)" stroke-width="5"/>
+<text x="100" y="112" text-anchor="middle" fill="#fff" font-size="100" style="font-family:var(--head)">${n}</text></svg>`;
+
+const bar=(title,sub,btns)=>`<header><p class="brand"><b>TWILIGHT IMPERIUM</b>: Turn Tracker</p><button id="undo" data-a="undo" ${hist.length?'':'disabled'}>Undo</button>${btns}<h1><span>${title}</span><span>${sub}</span></h1></header>${msg?`<p class="note${bad?' bad':''}" role="status">${esc(msg)}</p>`:''}`;
+
+function play(){
+  const o=order(),p=cur(),left=p&&unplayed(p),nx=p&&nextUp(o,p.id),pos=id=>o.findIndex(q=>q.id===id)+1;
+  const now=p?`<section class="now" style="${pc(p)}">
+    <div class="who">${tile(pos(p.id))}<div><h2>${name(p)}</h2>${pname(p)}<p>${nx===p.id?'Last player still in':`Next: ${pos(nx)} ${name(o[pos(nx)-1])}`}</p></div></div>
+    <div class="cards">${p.cards.map(c=>`<button id="use${c}" data-a="use" data-v="${c}" aria-pressed="${p.used.includes(c)}">${num(c)}<span>${CARDS[c][0]}</span>${p.used.includes(c)?'played':'tap when played'}</button>`).join('')}</div>
+    <div class="go"><button class="main" id="end" data-a="end">End turn</button><button id="pass" data-a="pass" ${left.length?'disabled aria-describedby="why"':''}>Pass</button></div>
+    ${left.length?`<p id="why">Can't pass until ${left.map(c=>CARDS[c][0]).join(' and ')} is played.</p>`:''}
+  </section>`:`<section class="now" style="--c:#000;--b:var(--act)"><h2>Everyone has passed</h2><p>Round ${s.round} took ${s.turn-1} turns. Score objectives, then pick new strategy cards.</p><div class="go"><button class="main" id="round" data-a="round">Start round ${s.round+1}</button></div></section>`;
+  $('say').textContent=p?`Turn ${s.turn}: ${plain(p)}, number ${pos(p.id)} in turn order`:'Everyone has passed';
+  return bar(`Round: ${s.round}`,p?`Turn: ${s.turn}`:'Action phase over',`<button id="setup" data-a="setup">Edit players</button><button id="game" data-a="game">New game</button>`)
+    +(s.sample?'<p class="note">This is a sample game. Press New game to enter your players or import them from ti4score.</p>':'')
+    +`<main class="play">${now}<ol class="order" aria-label="Turn order">${o.map((q,i)=>`<li class="${q.passed?'out':q===p?'cur':''}" style="${pc(q)}" ${q===p?'aria-current="true"':''}><span class="hex">${i+1}</span><div><strong>${name(q)}</strong>${pname(q)}<small>${q.id===s.zero?'0 token, ':''}${q.cards.map(c=>q.used.includes(c)?`<s>${c} ${CARDS[c][0]}</s>`:`${c} ${CARDS[c][0]}`).join(', ')}</small></div><span>${q.passed?'Passed':q===p?'Now':q.id===nx?'Next':''}</span></li>`).join('')}</ol></main>`;
+}
+
+function setup(){
+  const n=s.players.length,max=cardsEach(n),need=s.live?1:max,short=s.players.filter(p=>p.cards.length<need);
+  $('say').textContent='';
+  return bar(`Round: ${s.round}`,`Pick ${max===2?'two cards':'one card'} each`,`<label class="btn">Import from ti4score<input class="sr" type="file" id="import" accept=".json,application/json"></label><button id="game" data-a="game">New game</button>`)
+    +`<main class="setup">${s.players.map(p=>`<section class="pl" style="${pc(p)}"><div class="id">${p.faction?`<h2>${name(p)}</h2>`:''}
+      <select id="color${p.id}" data-c="color" data-id="${p.id}" aria-label="Colour">${Object.keys(COLORS).map(c=>`<option ${c===p.color?'selected':''}>${c}</option>`).join('')}</select>
+      <input id="name${p.id}" data-name="${p.id}" value="${esc(p.name)}" maxlength="40" placeholder="Name" aria-label="Name" autocomplete="off">
+      <button id="remove${p.id}" data-a="remove" data-v="${p.id}" aria-label="Remove ${name(p)}" ${n<=2?'disabled':''}>×</button></div>
+      <div class="pick" role="group" aria-label="Strategy cards for ${name(p)}">${CARDS.map(([label],c)=>`<button id="pick${p.id}-${c}" data-a="pick" data-v="${p.id}-${c}" style="${kc(c)}" title="${label}" aria-label="${c} ${label}" aria-pressed="${p.cards.includes(c)}" ${s.players.some(q=>q!==p&&q.cards.includes(c))?'disabled':''}>${c}<small>${label}</small></button>`).join('')}</div></section>`).join('')}
+    <div class="foot"><button id="add" data-a="add" ${n>=8?'disabled':''}>Add player</button>
+      <label>Naalu 0 token <select id="zero" data-c="zero"><option value="0">Not in play</option>${s.players.map(p=>`<option value="${p.id}" ${p.id===s.zero?'selected':''}>${name(p)}</option>`).join('')}</select></label>
+      ${short.length?`<span>Still to pick: ${short.map(name).join(', ')}</span>`:''}
+      <button class="main" id="start" data-a="start" ${short.length?'disabled':''}>${s.live?'Back to round':'Start round'}</button></div></main>`;
+}
+
+function render(){
+  const f=document.activeElement?.id;
+  $('app').innerHTML=s.view==='setup'?setup():play();
+  if(f)$(f)?.focus({preventScroll:true});
+}
+
+$('app').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act(b.dataset.a,isNaN(b.dataset.v)?b.dataset.v:+b.dataset.v)});
+$('app').addEventListener('change',e=>{const d=e.target.dataset;if(e.target.files?.[0])return importFile(e.target.files[0]);if(d.c)act(d.c,e.target.value,+d.id)});
+$('app').addEventListener('input',e=>{const id=+e.target.dataset.name;if(id){s.players.find(p=>p.id===id).name=e.target.value.trim();save()}});
+render();
+}
+</script>
+</body>
+</html>
