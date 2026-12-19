@@ -19,7 +19,7 @@ Then open http://localhost:8080, or use this computer's IP address from other de
 - Clocks for each player, the current turn and the whole round, with a pause button. Time while the tracker is closed isn't counted
 - Space ends the turn, Enter activates the current player's next unplayed strategy card, and P or Pause stops and restarts the clocks
 - Press Activate on a strategy card to mark it played and see its summary for that turn, or open the full list at the bottom: the Prophecy of Kings set, with Construction and Warfare from Thunder's Edge
-- The game saves itself in your browser, at the address you opened it from. Press Save to download it as a file, and load that file on any other address or computer. Loaded games start paused
+- The game saves itself in your browser, at the address you opened it from. Press Save to download it as a file, and Load to open that file at any other address or on another computer. Loaded games start paused
 
 ## Live scores from ti4score
 

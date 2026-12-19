@@ -51,7 +51,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 kbd{font:400 13px var(--head);border:1px solid;border-radius:3px;padding:2px 6px;margin-left:12px;vertical-align:middle;white-space:nowrap;flex:none}
 .cards kbd{margin-left:0;color:var(--act)}
 @media(hover:none),(max-width:700px){kbd{display:none}}
-@media(max-width:700px){header button,header .btn{padding:0 10px}}
+@media(max-width:799px){header{column-gap:4px}header button,header .btn{padding:0 7px}}
 .go button{flex:1 1 140px;min-height:52px;font-size:22px}
 b.n{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:4px;background:var(--k);color:var(--kon);font:400 18px/1 var(--head);flex:none}
 .order{list-style:none;display:grid;align-content:start}
@@ -358,7 +358,7 @@ function importFile(f){
     try{own=JSON.parse(x)}catch{}
     if(own?.s){
       act('restore',fromSave(own,Math.max(...s.players.map(p=>p.id))+1)); // fresh ids, as in load
-      msg=`Loaded your saved game at round ${s.round}${s.live?`, turn ${s.turn}. The clocks are paused`:''}.`;
+      msg=`Loaded your saved game at round ${s.round}${s.live?`, turn ${s.turn}. The clocks are paused`:''}. Undo brings back the game you had.`;
       return;
     }
     const d=fromTi4score(x);act('load',d);
@@ -389,7 +389,7 @@ const tile=n=>`<svg viewBox="-3 -3 206 180" role="img" aria-label="Turn order ${
 <path d="M50 0H150L200 87L150 174H50L0 87Z" fill="none" stroke="var(--b)" stroke-width="5"/>
 <text x="100" y="112" text-anchor="middle" fill="#fff" font-size="100" style="font-family:var(--head)">${n}</text></svg>`;
 
-const bar=(title,sub,btns)=>`<header><p class="brand"><b>TWILIGHT IMPERIUM</b>: Turn Tracker</p><button id="undo" data-a="undo" ${hist.length?'':'disabled'}>Undo</button>${standalone?'<button id="save">Save</button>':''}${btns}<h1><span>${title}</span><span>${sub}</span></h1></header>${msg?`<p class="note${bad?' bad':''}" role="status">${esc(msg)}</p>`:''}`;
+const bar=(title,sub,btns)=>`<header><p class="brand"><b>TWILIGHT IMPERIUM</b>: Turn Tracker</p><button id="undo" data-a="undo" ${hist.length?'':'disabled'}>Undo</button>${standalone?'<button id="save">Save</button>':''}<label class="btn">${s.view==='play'?'Load':'Load game or ti4score'}<input class="sr" type="file" id="import" aria-label="Load game or ti4score" accept=".json,application/json"></label>${btns}<h1><span>${title}</span><span>${sub}</span></h1></header>${msg?`<p class="note${bad?' bad':''}" role="status">${esc(msg)}</p>`:''}`;
 
 function play(){
   const o=order(),p=cur(),left=p&&unplayed(p),live=p?active(p):[],nx=p&&nextUp(o,p.id),pos=id=>o.findIndex(q=>q.id===id)+1;
@@ -411,7 +411,7 @@ function play(){
 function setup(){
   const n=s.players.length,max=cardsEach(n),need=s.live?1:max,short=s.players.filter(p=>p.cards.length<need);
   $('say').textContent='';
-  return bar(`Round: ${s.round}`,`Pick ${max===2?'two cards':'one card'} each`,`<label class="btn">Load game or ti4score<input class="sr" type="file" id="import" accept=".json,application/json"></label><button id="game" data-a="game">New game</button>`)
+  return bar(`Round: ${s.round}`,`Pick ${max===2?'two cards':'one card'} each`,`<button id="game" data-a="game">New game</button>`)
     +`<main class="setup">${s.players.map(p=>`<section class="pl" style="${pc(p)}"><div class="id">${p.faction?`<h2>${name(p)}</h2>`:''}
       <select id="color${p.id}" data-c="color" data-id="${p.id}" aria-label="Colour">${Object.keys(COLORS).map(c=>`<option ${c===p.color?'selected':''}>${c}</option>`).join('')}</select>
       <input id="name${p.id}" data-name="${p.id}" value="${esc(p.name)}" maxlength="40" placeholder="Name" aria-label="Name" autocomplete="off">
