@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TI4 turn tracker</title>
-<meta name="claude:search" content="Turn tracker for one round of Twilight Imperium 4. Import players from a ti4score save file or enter them, pick strategy cards for 2 to 8 players, and it sorts them by initiative, shows each turn order number, steps through turns, passes and used cards, and shows what a strategy card does when it is activated. Space ends the turn. Dark glass panels over a nebula with orange buttons and rows in player colours. Also called an initiative tracker or action phase helper.">
+<meta name="claude:search" content="Turn tracker for one round of Twilight Imperium 4. Import players from a ti4score save file or enter them, pick strategy cards for 2 to 8 players, and it sorts them by initiative, shows each turn order number, steps through turns, passes and used cards, and shows what a strategy card does when it is activated. Space ends the turn and Ctrl+Enter activates a card. Dark glass panels over a nebula with orange buttons and rows in player colours. Also called an initiative tracker or action phase helper.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bruno+Ace&family=Figtree:wght@400;600;700&family=Oranienbaum&display=swap">
 <style>
 :root{color-scheme:dark;--ink:#fff;--mute:#b4b8bb;--act:#f46221;--black:#010101;--head:"Bruno Ace",Audiowide,"Trebuchet MS",sans-serif}
@@ -49,6 +49,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .cards button[aria-pressed=true]:not(.live) span{text-decoration:line-through;font-weight:400}
 .cards button.live[aria-pressed]{border:2px solid #fff}
 kbd{font:400 13px var(--head);border:1px solid;border-radius:3px;padding:2px 6px;margin-left:12px;vertical-align:middle}
+.cards kbd{margin-left:0;color:var(--act)}
 @media(hover:none),(max-width:700px){kbd{display:none}}
 .go button{flex:1 1 140px;min-height:60px;font-size:24px}
 b.n{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:4px;background:var(--k);color:var(--kon);font:400 18px/1 var(--head);flex:none}
@@ -167,6 +168,8 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({s,hist}))}catch{}};
 const order=()=>turnOrder(s.players,s.zero);
 const cur=()=>s.players.find(p=>p.id===s.cur);
 const unplayed=p=>p.cards.filter(c=>!p.used.includes(c));
+const active=p=>p.cards.filter(c=>p.used.includes(c)&&s.now?.includes(c)); // activated this turn
+const nextCard=p=>active(p).length?0:unplayed(p)[0]; // what Ctrl+Enter activates: one card per turn
 const clearRound=()=>{Object.assign(s,{view:'setup',live:false,turn:1,cur:null});for(const p of s.players)Object.assign(p,{cards:[],used:[],passed:false})};
 const advance=()=>{s.turn++;s.now=[];s.cur=nextUp(order(),s.cur)};
 
@@ -240,10 +243,10 @@ const tile=n=>`<svg viewBox="-3 -3 206 180" role="img" aria-label="Turn order ${
 const bar=(title,sub,btns)=>`<header><p class="brand"><b>TWILIGHT IMPERIUM</b>: Turn Tracker</p><button id="undo" data-a="undo" ${hist.length?'':'disabled'}>Undo</button>${btns}<h1><span>${title}</span><span>${sub}</span></h1></header>${msg?`<p class="note${bad?' bad':''}" role="status">${esc(msg)}</p>`:''}`;
 
 function play(){
-  const o=order(),p=cur(),left=p&&unplayed(p),live=p?p.cards.filter(c=>p.used.includes(c)&&s.now?.includes(c)):[],nx=p&&nextUp(o,p.id),pos=id=>o.findIndex(q=>q.id===id)+1;
+  const o=order(),p=cur(),left=p&&unplayed(p),live=p?active(p):[],nx=p&&nextUp(o,p.id),pos=id=>o.findIndex(q=>q.id===id)+1;
   const now=p?`<section class="now" style="${pc(p)}">
     <div class="who">${tile(pos(p.id))}<div><h2>${name(p)}</h2>${pname(p)}<p>${nx===p.id?'Last player still in':`Next: ${pos(nx)} ${name(o[pos(nx)-1])}`}</p></div></div>
-    <div class="cards">${p.cards.map(c=>`<button id="use${c}" data-a="use" data-v="${c}" aria-pressed="${p.used.includes(c)}" ${live.includes(c)?'class="live"':''}>${num(c)}<span>${p.used.includes(c)?'':'Activate '}${CARDS[c][0]}</span>${live.includes(c)?'active':p.used.includes(c)?'played':''}</button>`).join('')}</div>
+    <div class="cards">${p.cards.map(c=>`<button id="use${c}" data-a="use" data-v="${c}" aria-pressed="${p.used.includes(c)}" ${live.includes(c)?'class="live"':c===nextCard(p)?'aria-keyshortcuts="Control+Enter"':''}>${num(c)}<span>${p.used.includes(c)?'':'Activate '}${CARDS[c][0]}</span>${live.includes(c)?'active':p.used.includes(c)?'played':c===nextCard(p)?'<kbd>Ctrl+Enter</kbd>':''}</button>`).join('')}</div>
     <div class="go"><button class="main" id="end" data-a="end" aria-keyshortcuts="Space">End turn<kbd>Space</kbd></button><button id="pass" data-a="pass" ${left.length?'disabled aria-describedby="why"':''}>Pass</button></div>
     ${left.length?`<p id="why">Can't pass until ${left.map(c=>CARDS[c][0]).join(' and ')} ${left.length>1?'are':'is'} played.</p>`:''}
     ${live.length?`<div class="rules">${live.map(rule).join('')}</div>`:''}
@@ -279,11 +282,14 @@ function render(){
 $('app').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act(b.dataset.a,isNaN(b.dataset.v)?b.dataset.v:+b.dataset.v)});
 $('app').addEventListener('change',e=>{const d=e.target.dataset;if(e.target.files?.[0])return importFile(e.target.files[0]);if(d.c)act(d.c,e.target.value,+d.id)});
 $('app').addEventListener('input',e=>{const id=+e.target.dataset.name;if(id){s.players.find(p=>p.id===id).name=e.target.value.trim();save()}});
-// Space always ends the turn, even with another button focused (Enter still presses that one).
+// Space always ends the turn, even with another button focused (Enter still presses that one). Ctrl+Enter activates a card.
 for(const type of ['keydown','keyup'])addEventListener(type,e=>{
-  if(e.code!=='Space'||e.ctrlKey||e.metaKey||e.altKey||s.view!=='play'||!cur())return;
+  const ctrl=e.ctrlKey||e.metaKey,space=e.code==='Space'&&!ctrl,enter=e.key==='Enter'&&ctrl;
+  if(!space&&!enter||e.altKey||s.view!=='play'||!cur())return;
   e.preventDefault();
-  if(type==='keydown'&&!e.repeat)act('end');
+  if(type==='keyup'||e.repeat)return;
+  if(space)act('end');
+  else if(nextCard(cur()))act('use',nextCard(cur()));
 });
 render();
 }
