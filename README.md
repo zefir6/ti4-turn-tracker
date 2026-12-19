@@ -2,9 +2,11 @@
 
 Tracks turns within one round of Twilight Imperium 4: who is up, each player's number in the turn order, played strategy cards and passes.
 
-**Use it here: https://zefir6.github.io/ti4-turn-tracker/**
+**Use it here: https://titurn.mj12.cloud/**
 
-Or [try the demo](https://zefir6.github.io/ti4-turn-tracker/?demo) with sample players. It saves nothing and leaves your own game alone.
+Or [try the demo](https://titurn.mj12.cloud/?demo) with sample players. It saves nothing and leaves your own game alone.
+
+The site runs on GitHub Pages and updates on every push to `main`. The old address, https://zefir6.github.io/ti4-turn-tracker/, redirects to it. Games are stored separately for each address, so use Save and Load to move one.
 
 It is a single page with nothing to install. You can also download `index.html` and open it, or host it yourself with Docker:
 
