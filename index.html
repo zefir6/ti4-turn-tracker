@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TI4 turn tracker</title>
-<meta name="claude:search" content="Turn tracker for one round of Twilight Imperium 4. Import players from a ti4score save file, link it live for scores, or enter them, save the game to a file and load it back, pick strategy cards for 2 to 8 players, and it sorts them by initiative, shows each turn order number, steps through turns, passes and used cards, and shows what a strategy card does when it is activated. Clocks time each player, the turn and the round. Space ends the turn, Enter activates a card and P pauses. Dark glass panels over a nebula with orange buttons and rows in player colours. Also called an initiative tracker or action phase helper.">
+<meta name="claude:search" content="Turn tracker for one round of Twilight Imperium 4. Import players from a ti4score save file, link it live for scores, or enter them, save the game to a file and load it back, pick strategy cards for 2 to 8 players, and it sorts them by initiative, shows each turn order number, steps through turns, passes and used cards, and shows what a strategy card does when it is activated. Keeps stats for every round: time per player, round time and turns. Clocks time each player, the turn and the round. Space ends the turn, Enter activates a card, Backspace passes and P pauses. Dark glass panels over a nebula with orange buttons and rows in player colours. Also called an initiative tracker or action phase helper.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bruno+Ace&family=Figtree:wght@400;600;700&family=Oranienbaum&display=swap">
 <style>
 :root{color-scheme:dark;--ink:#fff;--mute:#b4b8bb;--act:#f46221;--black:#010101;--head:"Bruno Ace",Audiowide,"Trebuchet MS",sans-serif}
@@ -50,7 +50,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .cards button.live[aria-pressed]{border:2px solid #fff}
 kbd{font:400 13px var(--head);border:1px solid;border-radius:3px;padding:2px 6px;margin-left:12px;vertical-align:middle;white-space:nowrap;flex:none}
 .cards kbd{margin-left:0;color:var(--act)}
-@media(hover:none),(max-width:700px){kbd{display:none}}
+@media(hover:none){kbd{display:none}} /* touch screens have no keys to press */
 @media(max-width:799px){header{column-gap:4px}header button,header .btn{padding:0 7px}}
 .go button{flex:1 1 140px;min-height:52px;font-size:22px}
 b.n{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:4px;background:var(--k);color:var(--kon);font:400 18px/1 var(--head);flex:none}
@@ -63,7 +63,7 @@ b.n{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:
 .order small{font-size:14px;color:var(--mute)}
 .order .cur{outline:2px solid var(--b);z-index:1;background:color-mix(in srgb,var(--c) 38%,var(--black))}
 .order .cur small{color:inherit}
-.order .out{background:none;border-color:#555}
+.order .out{background:repeating-linear-gradient(135deg,#0000 0 9px,rgb(255 255 255/.09) 9px 18px);border:1px dashed #777} /* stripes, so it never looks like the Black player */
 .order .out strong{font-weight:400;color:var(--mute)}
 .end{display:flex;align-items:center;gap:8px}
 .vp{font-size:13px;white-space:nowrap}
@@ -71,7 +71,7 @@ b.n{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:
 .st{font-weight:700;font-size:14px;padding:3px 8px;border:1px solid #0000;border-radius:3px}
 .cur .st{background:var(--act);color:var(--black)}
 .nxt .st{background:#fff;color:var(--black)}
-.out .st{border:1px dashed #999;color:var(--mute)}
+.out .st{background:var(--black);border-color:#fff;text-transform:uppercase;letter-spacing:.04em}
 .count{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 0 6px;font-size:15px}
 .count button{padding:0 10px;flex:none}
 .count kbd{margin-left:8px}
@@ -84,14 +84,14 @@ b.n{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:
 .grp b.n{width:22px;height:22px;font-size:13px}
 .done span{color:var(--mute);text-decoration:line-through}
 .done b.n{opacity:.5}
-.order .out .hex{background:#333;color:#fff}
+.order .out .hex{background:none;color:var(--mute)}
 @media(max-width:899px){
 .end{flex-direction:column;align-items:flex-end;gap:1px;line-height:1.2}
 .end .vp b{font-size:16px}
 .end .st{font-size:13px;padding:1px 6px}
 .grp>b{flex:none}
 }
-@media(min-width:701px){.go .main{flex-basis:200px}} /* room for the Space hint */
+@media(hover:hover){.go button{flex-basis:200px}} /* room for the key hints */
 @media(min-width:560px){.play{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}.now h2{font-size:clamp(20px,2.9vw,30px)}}
 @media(min-width:1100px){
 h1{flex:1 0 100%;order:0;justify-content:center}
@@ -110,6 +110,13 @@ h3{display:flex;align-items:center;gap:10px;margin:0 0 6px;font-size:18px}
 .rule p+p{margin-top:6px}
 .rule i{font-style:normal;color:#ffb899}
 details{border-top:1px solid #333;padding:0 16px}
+#tbl{overflow-x:auto;padding-bottom:16px}
+table{border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 12px;text-align:right;white-space:nowrap;border-bottom:1px solid #333}
+tr>:first-child{text-align:left;padding-left:16px;position:sticky;left:0;background:var(--black)}
+tbody th{box-shadow:inset 6px 0 var(--b)} /* a border would not follow the pinned column */
+@media(max-width:559px){tbody th{white-space:normal;max-width:8em;overflow-wrap:break-word}}
+tr>:last-child{font-weight:700;position:sticky;right:0;background:var(--black)}
 a{color:var(--act)}
 a.btn{text-decoration:none}
 .steps{padding:4px 0 16px 20px;display:grid;gap:8px}
@@ -170,7 +177,8 @@ function fromSave(d,firstId=1){
   const live=q.live===true&&players.every(p=>p.cards.length),zero=id(q.zero),was=players.find(p=>p.id===id(q.cur)&&!p.passed);
   const cur=live?was?was.id:nextUp(turnOrder(players,zero),0):null;
   return {
-    s:{view:live&&q.view==='play'?'play':'setup',live,round:count(q.round),turn:count(q.turn),cur,zero,now:(Array.isArray(q.now)?q.now:[]).filter(Number.isInteger),gone:num(q.gone),players},
+    s:{view:live&&q.view==='play'?'play':'setup',live,round:count(q.round),turn:count(q.turn),cur,zero,now:(Array.isArray(q.now)?q.now:[]).filter(Number.isInteger),gone:num(q.gone),players,
+      log:(Array.isArray(q.log)?q.log:[]).slice(0,50).map(r=>({round:count(r?.round),turns:num(r?.turns),ms:num(r?.ms),by:Object.fromEntries(list.map((p,i)=>[firstId+i,num(r?.by?.[p?.id])]))}))},
     scores:Object.fromEntries(players.filter(p=>p.faction&&Number.isSafeInteger(d.scores?.[p.faction])).map(p=>[p.faction,d.scores[p.faction]])),
     turnMs:was?num(d.clk?.base-(q.since||0)):0,
   };
@@ -220,7 +228,7 @@ const num=n=>`<b class="n" style="${kc(n)}">${n}</b>`;
 const rule=n=>`<section class="rule"><h3>${num(n)}${CARDS[n][0]}</h3><p><b>Primary:</b> ${CARDS[n][3]}</p><p><b>Secondary</b> <i>(${n===1?'no strategy token':'1 strategy token'})</i><b>:</b> ${CARDS[n][4]}</p></section>`;
 const allRules=()=>`<details id="ref"><summary id="refsum">All strategy cards</summary><div class="rules">${CARDS.map((_,n)=>rule(n)).join('')}</div></details>`;
 
-const sample=()=>({sample:true,view:'play',live:true,round:3,turn:9,cur:3,zero:1,players:[
+const sample=()=>({sample:true,view:'play',live:true,round:3,turn:9,cur:3,zero:1,log:[[1,20,[131,204,178,166,243,120]],[2,27,[285,391,322,248,467,203]]].map(([round,turns,t])=>({round,turns,ms:t.reduce((a,b)=>a+b)*1000,by:Object.fromEntries(t.map((v,i)=>[i+1,v*1000]))})),players:[
   ['Ann','The Naalu Collective','Green',3,1,1],['Ben','The Federation of Sol','Blue',1,1],['Cleo','The Emirates of Hacan','Yellow',5],['Dev','The Barony of Letnev','Red',6,1],['Eve','The Universities of Jol-Nar','Purple',7],['Finn','The Winnu','Orange',8,1]
 ].map(([name,faction,color,card,used,passed],i)=>({id:i+1,name,faction,color,cards:[card],used:used?[card]:[],passed:!!passed,ms:[190,412,380,295,520,240][i]*1000}))});
 
@@ -233,8 +241,26 @@ let s,hist=[],msg='',bad=false,scores={}; // scores: faction -> points, kept out
 let rev=1,old=0,saved=0; // rev: when the game last changed, so a stale tab never overwrites a newer game
 const at=g=>g.round*1e4+g.turn; // old: how far the last save from a version without rev had got
 const take=(d,other)=>{ // other: from another open tab, so its clock has kept running since it saved
+  const mine=other?rounds():[],same=other&&s.live&&d.s.round===s.round&&mine.at(-1),gone=s?.gone||0;
   s=d.s;hist=d.hist||[];scores=d.scores||{};old=d.rev?d.old||0:at(s);rev=d.rev||rev+1;
-  clk={base:d.clk?.base||0,at:d.clk?.run===false?null:other&&d.clk?.t||Date.now()};
+  if(d.clk||!other)clk={base:d.clk?.base||0,at:d.clk?.run===false?null:other&&d.clk?.t||Date.now()};
+  else{ // that tab runs a version without clocks, so keep the times from here
+    s.since=gt();
+    if(same){s.gone=gone;for(const p of s.players)p.ms=Math.max(p.ms||0,same.by[p.id]||0)}
+  }
+  s.log??=mine.filter(r=>r.round<s.round);
+  recover();
+};
+// Stats for one round. by: player id -> time
+const tally=(g,time=p=>p.ms||0)=>({round:g.round,turns:g.players.some(p=>p.id===g.cur)?g.turn:g.turn-1,ms:g.players.reduce((n,p)=>n+time(p),g.gone||0),by:Object.fromEntries(g.players.map(p=>[p.id,time(p)]))});
+// Versions before stats didn't keep finished rounds, but the Undo history still has the last ones.
+const recover=()=>{
+  for(let i=hist.length-1,next=s;i>=0;next=hist[i--]){
+    const h=hist[i];
+    if(h.round>next.round||h.round===next.round&&h.live&&!next.live||!h.players.some(p=>next.players.some(q=>q.id===p.id)))break; // another game
+    if(h.live&&h.round<next.round&&!s.log.some(r=>r.round===h.round))s.log.push(tally(h));
+  }
+  s.log.sort((a,b)=>a.round-b.round);
 };
 const load=d=>{if(!s&&Array.isArray(d?.s?.players))take(d)};
 const dump=()=>({s,hist,scores,rev,old,clk:{base:gt(),run:!!clk.at,t:Date.now()}});
@@ -265,6 +291,13 @@ const nextCard=p=>active(p).length?0:unplayed(p)[0]; // what Enter activates: on
 const running=()=>cur()?gt()-s.since:0;
 const spent=p=>(p.ms||0)+(p===cur()?running():0);
 const roundMs=()=>s.players.reduce((n,p)=>n+spent(p),s.gone||0); // gone: time of players removed mid-round
+// Finished rounds, then the one being played.
+const rounds=()=>[...(s.log||[]).filter(r=>r.round<s.round),...(s.live?[tally(s,spent)]:[])];
+const table=()=>{
+  const rs=rounds(),row=(head,get,show=fmt)=>`<th scope="row">${head}</th>${rs.map(r=>`<td>${get(r)?show(get(r)):'–'}</td>`).join('')}<td>${show(rs.reduce((n,r)=>n+(get(r)||0),0))}</td></tr>`;
+  return `<table><thead><tr><th scope="col">Time</th>${rs.map(r=>`<th scope="col">Round ${r.round}</th>`).join('')}<th scope="col">Total</th></tr></thead><tbody>${s.players.map(p=>`<tr style="${pc(p)}">`+row(esc(p.name||plain(p)),r=>r.by[p.id])).join('')}</tbody><tfoot><tr>${row('Whole round',r=>r.ms)}<tr>${row('Turns',r=>r.turns,String)}</tfoot></table>`;
+};
+const stats=()=>rounds().length?`<details id="stats" ${s.live&&!cur()?'open':''}><summary id="statsum">Round stats</summary><div id="tbl">${table()}</div></details>`:'';
 const bank=()=>{if(cur())cur().ms=spent(cur());s.since=gt()};
 const clearRound=()=>{Object.assign(s,{view:'setup',live:false,turn:1,cur:null,gone:0});for(const p of s.players)Object.assign(p,{cards:[],used:[],passed:false,ms:0})};
 const advance=()=>{bank();s.turn++;s.now=[];s.cur=nextUp(order(),s.cur)};
@@ -274,8 +307,8 @@ const acts={
   end:advance,
   pass(){if(unplayed(cur()).length)return;cur().passed=true;advance()},
   setup(){s.view='setup'},
-  round(){s.round++;clearRound()},
-  game(){for(const p of s.players){p.faction='';if(s.sample)p.name=''}s.sample=false;s.round=1;s.zero=0;clearRound()},
+  round(){s.log=rounds();s.round++;clearRound()},
+  game(){for(const p of s.players){p.faction='';if(s.sample)p.name=''}s.sample=false;s.round=1;s.zero=0;s.log=[];clearRound()},
   start(){
     s.view='play';
     if(!s.live){s.live=true;s.turn=1;s.cur=order()[0].id;s.since=gt()}
@@ -294,6 +327,7 @@ const acts={
   remove(id){
     if(s.cur===id){bank();s.cur=nextUp(order(),id)}
     s.gone=(s.gone||0)+(s.players.find(p=>p.id===id).ms||0);
+    for(const r of s.log||[])delete r.by[id]; // an added player may get this id
     if(s.zero===id)s.zero=0;
     s.players=s.players.filter(p=>p.id!==id);
   },
@@ -309,8 +343,10 @@ const acts={
   },
   load(d){
     scores=d.scores;
+    const was=s.players,past=!s.sample&&sameGame(was,d.players)?rounds().filter(r=>r.round<d.round):[]; // same game: keep its stats
     const id=Math.max(...s.players.map(p=>p.id))+1; // fresh ids, so Undo can't mix imported names into the old game
     s={view:'setup',live:false,round:d.round,turn:1,cur:null,zero:d.zero<0?0:id+d.zero,players:d.players.map((p,i)=>({id:id+i,...p,cards:[],used:[],passed:false}))};
+    s.log=past.map(r=>({...r,by:Object.fromEntries(s.players.map(p=>[p.id,r.by[was.find(q=>q.faction&&q.faction===p.faction)?.id]||0]))}));
   },
 };
 
@@ -372,6 +408,7 @@ function act(a,v,id){
   if(a==='pause')clk={base:gt(),at:clk.at?null:Date.now()};
   else if(a==='undo'){
     const now=s;s=hist.pop()||s;s.since??=gt();
+    s.log??=(now.log||[]).filter(r=>r.round<s.round);recover(); // steps from before stats existed
     for(const p of s.players)p.name=now.players.find(q=>q.id===p.id)?.name||p.name; // typing is not an undo step
   }else{
     hist=[...hist,structuredClone(s)].slice(-60);
@@ -396,7 +433,7 @@ function play(){
   const now=p?`<section class="now" style="${pc(p)}">
     <div class="who">${tile(pos(p.id))}<div><h2>${name(p)}</h2>${pname(p)}${vp(p)}<p class="turn"><b class="tm" id="tt">${fmt(running())}</b> ${clk.at?'this turn':'paused'}</p><p>${nx===p.id?'Last player still in':`Next: ${pos(nx)} ${name(o[pos(nx)-1])}`}</p></div></div>
     <div class="cards">${p.cards.map(c=>`<button id="use${c}" data-a="use" data-v="${c}" aria-pressed="${p.used.includes(c)}" ${live.includes(c)?'class="live"':c===nextCard(p)?'aria-keyshortcuts="Enter"':''}>${num(c)}<span>${p.used.includes(c)?'':'Activate '}${CARDS[c][0]}</span>${live.includes(c)?'active':p.used.includes(c)?'played':c===nextCard(p)?'<kbd>Enter</kbd>':''}</button>`).join('')}</div>
-    <div class="go"><button class="main" id="end" data-a="end" aria-keyshortcuts="Space">End turn<kbd>Space</kbd></button><button id="pass" data-a="pass" ${left.length?'disabled aria-describedby="why"':''}>Pass</button></div>
+    <div class="go"><button class="main" id="end" data-a="end" aria-keyshortcuts="Space">End turn<kbd>Space</kbd></button><button id="pass" data-a="pass" aria-keyshortcuts="Backspace" ${left.length?'disabled aria-describedby="why"':''}>Pass<kbd>Backspace</kbd></button></div>
     ${left.length?`<p id="why">Can't pass until ${left.map(c=>CARDS[c][0]).join(' and ')} ${left.length>1?'are':'is'} played.</p>`:''}
     ${live.length?`<div class="rules">${live.map(rule).join('')}</div>`:''}
   </section>`:`<section class="now" style="--c:#000;--b:var(--act)"><h2>Everyone has passed</h2><p>Round ${s.round} took ${s.turn-1} turns and ${fmt(roundMs())}. Score objectives, then pick new strategy cards.</p><div class="go"><button class="main" id="round" data-a="round">Start round ${s.round+1}</button></div></section>`;
@@ -405,7 +442,7 @@ function play(){
   const group=(title,list,cls)=>`<p class="grp ${cls}"><b>${title}</b>${list.map(c=>`<span>${num(c)}${CARDS[c][0]}</span>`).join('')||'None'}</p>`;
   return bar(`Round: ${s.round}`,p?`Turn: ${s.turn}`:'Action phase over',`<button id="setup" data-a="setup" aria-label="Edit players">Edit</button><button id="game" data-a="game">New game</button>`)
     +(s.sample?'<p class="note">This is a sample game. Press New game to enter your players or import them from ti4score.</p>':'')
-    +`<main class="play">${now}<div class="side"><div class="count"><span><b>${o.length-out}</b> still playing, <b>${out}</b> passed</span>${p?`<button id="pause" data-a="pause" aria-keyshortcuts="P" ${clk.at?'':'class="main"'}>Round <b class="tm" id="rt">${fmt(roundMs())}</b> ${clk.at?'Pause':'Resume'}<kbd>P</kbd></button>`:`<span>Round <b class="tm">${fmt(roundMs())}</b></span>`}</div><ol class="order" aria-label="Turn order">${o.map((q,i)=>`<li class="${q.passed?'out':q===p?'cur':q.id===nx?'nxt':''}" style="${pc(q)}" ${q===p?'aria-current="true"':''}><span class="hex">${i+1}</span><div><strong>${name(q)}</strong><br>${pname(q)}<span class="tm">${fmt(spent(q))}</span> <small>${q.id===s.zero?'0 token, ':''}${q.cards.map(c=>q.used.includes(c)?`<s>${c} ${CARDS[c][0]}</s>`:`${c} ${CARDS[c][0]}`).join(', ')}</small></div><span class="end">${vp(q)}<span class="st">${q.passed?'Passed':q===p?'Now':q.id===nx?'Next':'Playing'}</span></span></li>`).join('')}</ol>${group('Not played yet',held.filter(c=>!done.includes(c)),'')}${group('Played',done,'done')}</div></main>`+allRules();
+    +`<main class="play">${now}<div class="side"><div class="count"><span><b>${o.length-out}</b> still playing, <b>${out}</b> passed</span>${p?`<button id="pause" data-a="pause" aria-keyshortcuts="P" ${clk.at?'':'class="main"'}>Round <b class="tm" id="rt">${fmt(roundMs())}</b> ${clk.at?'Pause':'Resume'}<kbd>P</kbd></button>`:`<span>Round <b class="tm">${fmt(roundMs())}</b></span>`}</div><ol class="order" aria-label="Turn order">${o.map((q,i)=>`<li class="${q.passed?'out':q===p?'cur':q.id===nx?'nxt':''}" style="${pc(q)}" ${q===p?'aria-current="true"':''}><span class="hex">${i+1}</span><div><strong>${name(q)}</strong><br>${pname(q)}<span class="tm">${fmt(spent(q))}</span> <small>${q.id===s.zero?'0 token, ':''}${q.cards.map(c=>q.used.includes(c)?`<s>${c} ${CARDS[c][0]}</s>`:`${c} ${CARDS[c][0]}`).join(', ')}</small></div><span class="end">${vp(q)}<span class="st">${q.passed?'Passed':q===p?'Now':q.id===nx?'Next':'Playing'}</span></span></li>`).join('')}</ol>${group('Not played yet',held.filter(c=>!done.includes(c)),'')}${group('Played',done,'done')}</div></main>`+stats()+allRules();
 }
 
 function setup(){
@@ -420,11 +457,11 @@ function setup(){
     <div class="foot"><button id="add" data-a="add" ${n>=8?'disabled':''}>Add player</button>
       <label>Naalu 0 token <select id="zero" data-c="zero"><option value="0">Not in play</option>${s.players.map(p=>`<option value="${p.id}" ${p.id===s.zero?'selected':''}>${name(p)}</option>`).join('')}</select></label>
       ${short.length?`<span>Still to pick: ${short.map(name).join(', ')}</span>`:''}
-      <button class="main" id="start" data-a="start" ${short.length?'disabled':''}>${s.live?'Back to round':'Start round'}</button></div></main>`+liveHelp()+allRules();
+      <button class="main" id="start" data-a="start" ${short.length?'disabled':''}>${s.live?'Back to round':'Start round'}</button></div></main>`+stats()+liveHelp()+allRules();
 }
 
 function render(){
-  const f=document.activeElement?.id,open=['ref','live'].filter(i=>$(i)?.open);
+  const f=document.activeElement?.id,open=['stats','ref','live'].filter(i=>$(i)?.open);
   $('app').innerHTML=s.view==='setup'?setup():play();
   for(const i of open)if($(i))$(i).open=true;
   if(f)$(f)?.focus({preventScroll:true});
@@ -439,28 +476,30 @@ setInterval(()=>{
   if(gt()-saved>=1e4)save(); // a crash loses 10 seconds at most
   if(!p)return;
   put($('rt'),roundMs());put($('tt'),running());put(document.querySelector('.order .cur .tm'),spent(p));
+  if(clk.at&&$('stats')?.open)$('tbl').innerHTML=table();
 },500);
 save(); // gives a save from an older version its rev, so only another tab can leave one without
 addEventListener('pagehide',save);
 document.addEventListener('visibilitychange',()=>{document.hidden?save():sync()});
 addEventListener('pageshow',sync);
-addEventListener('storage',e=>{if(e.key===KEY)sync()});
+addEventListener('storage',e=>{if(e.key===KEY&&!sync()&&(JSON.parse(e.newValue||'{}').rev||0)<rev)save()}); // an outdated tab saved over this game: put it back
 
-// Keys during a round: Space ends the turn, Enter activates a card, P or Pause stops the clocks.
+// Keys during a round: Space ends the turn, Enter activates a card, Backspace passes, P or Pause stops the clocks.
 // They win over whichever button was clicked last. Enter still presses a button you have just tabbed to.
 let tabbed=false;
 addEventListener('pointerdown',()=>{tabbed=false});
 for(const type of ['keydown','keyup'])addEventListener(type,e=>{
   if(e.key==='Tab'){tabbed=true;return}
   if(e.ctrlKey||e.metaKey||e.altKey||s.view!=='play'||!cur())return;
-  const a={' ':'end',Enter:'use',p:'pause',P:'pause',Pause:'pause'}[e.key];
+  const a={' ':'end',Enter:'use',Backspace:'pass',p:'pause',P:'pause',Pause:'pause'}[e.key];
   if(!a)return;
   const press=a==='use'&&tabbed&&document.activeElement!==document.body;
   if(type==='keydown')tabbed=false;
   if(press)return;
   e.preventDefault();
   if(type==='keyup'||e.repeat)return;
-  if(a!=='use')act(a);
+  if(a==='pass')$('pass').click(); // does nothing while the button is disabled
+  else if(a!=='use')act(a);
   else if(nextCard(cur()))act('use',nextCard(cur()));
 });
 render();
