@@ -14,7 +14,7 @@ body{margin:0;padding:8px;background:#00070a;color:var(--ink);font:16px/1.45 Fig
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(34% 60% at 34% 60%,#000 55%,#0000),radial-gradient(22% 26% at 36% 58%,#8a4a1c,#0000),radial-gradient(60% 75% at 72% 8%,#47827a,#0000 75%),radial-gradient(45% 60% at 0 12%,#1d4f8c,#0000),radial-gradient(40% 45% at 100% 85%,#27406e,#0000),#00070a}
 #app{min-height:100%;display:flex;flex-direction:column;background:rgb(1 1 1/.72);border:1px solid var(--black)}
 h1,h2,p,ol{margin:0;padding:0}
-h1{flex:1 0 100%;display:flex;justify-content:center;font:400 clamp(22px,3vw,32px)/1.2 var(--head)}
+h1{flex:1 1 auto;order:-1;display:flex;font:400 clamp(22px,3vw,32px)/1.2 var(--head)}
 h1 span{padding:4px clamp(8px,2vw,16px)}
 h1 span:first-child{flex:none}
 h1 span+span{border-left:1px solid #555}
@@ -35,12 +35,12 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .pname{font:400 15px var(--head)}
 
 /* action phase */
-.play{flex:1;display:grid;gap:16px;padding:0 8px 8px;grid-template-columns:minmax(0,1fr)}
-.now{border:2px solid var(--b);background:color-mix(in srgb,var(--c) 20%,rgb(1 1 1/.7));padding:20px 16px;display:grid;gap:20px;align-content:center}
-.who{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:20px;align-items:center}
+.play{flex:1;display:grid;gap:12px;padding:0 8px 8px;grid-template-columns:minmax(0,1fr)}
+.now{border:2px solid var(--b);background:color-mix(in srgb,var(--c) 20%,rgb(1 1 1/.7));padding:14px;display:grid;gap:12px;align-content:start}
+.who{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:center}
 .who svg{width:100%;display:block}
-.now h2{font-size:clamp(24px,3.6vw,44px)}
-.who p{margin-top:8px}
+.now h2{font-size:24px}
+.who p{margin-top:6px}
 .who .pname{font-size:20px}
 .cards,.go{display:flex;flex-wrap:wrap;gap:8px}
 .cards button{display:flex;align-items:center;gap:10px;padding:0 14px 0 6px}
@@ -48,22 +48,46 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .cards button[aria-pressed=true]{border-style:dashed}
 .cards button[aria-pressed=true]:not(.live) span{text-decoration:line-through;font-weight:400}
 .cards button.live[aria-pressed]{border:2px solid #fff}
-kbd{font:400 13px var(--head);border:1px solid;border-radius:3px;padding:2px 6px;margin-left:12px;vertical-align:middle}
+kbd{font:400 13px var(--head);border:1px solid;border-radius:3px;padding:2px 6px;margin-left:12px;vertical-align:middle;white-space:nowrap;flex:none}
 .cards kbd{margin-left:0;color:var(--act)}
 @media(hover:none),(max-width:700px){kbd{display:none}}
-.go button{flex:1 1 140px;min-height:60px;font-size:24px}
+.go button{flex:1 1 140px;min-height:52px;font-size:22px}
 b.n{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:4px;background:var(--k);color:var(--kon);font:400 18px/1 var(--head);flex:none}
 .order{list-style:none;display:grid;align-content:start}
-.order li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:14px;align-items:center;padding:8px 14px 8px 8px;border:1px solid var(--b);background:color-mix(in srgb,var(--c) 12%,rgb(1 1 1/.7))}
-.hex{width:64px;aspect-ratio:200/174;display:grid;place-items:center;background:var(--c);color:var(--on);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);font:400 30px/1 var(--head)}
-.order strong{font-size:20px;line-height:1.2;overflow-wrap:anywhere}
-.order .pname,.order small{display:block}
+.order li{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:10px;align-items:center;padding:5px 8px;border:1px solid var(--b);background:color-mix(in srgb,var(--c) 12%,rgb(1 1 1/.7))}
+.hex{width:46px;aspect-ratio:200/174;display:grid;place-items:center;background:var(--c);color:var(--on);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);font:400 22px/1 var(--head)}
+.order strong{font-size:16px;line-height:1.2;overflow-wrap:anywhere}
+.order div{line-height:1.25}
+.order .pname{font-size:14px;margin-right:8px}
 .order small{font-size:14px;color:var(--mute)}
 .order .cur{outline:2px solid var(--b);z-index:1;background:color-mix(in srgb,var(--c) 38%,var(--black))}
 .order .cur small{color:inherit}
-.order .out{opacity:.6}
+.order .out{background:none;border-color:#555}
+.order .out strong{font-weight:400;color:var(--mute)}
+.st{font-weight:700;font-size:14px;padding:3px 8px;border:1px solid #0000;border-radius:3px}
+.cur .st{background:var(--act);color:var(--black)}
+.nxt .st{background:#fff;color:var(--black)}
+.out .st{border:1px dashed #999;color:var(--mute)}
+.count{padding:0 0 6px}
+.grp{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding-top:8px;font-size:14px}
+.grp>b{flex:1 0 100%}
+.grp span{display:inline-flex;align-items:center;gap:6px}
+.grp b.n{width:22px;height:22px;font-size:13px}
+.done span{color:var(--mute);text-decoration:line-through}
+.done b.n{opacity:.5}
 .order .out .hex{background:#333;color:#fff}
-@media(min-width:900px){.play{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.now{padding:32px 3vw;gap:28px}}
+@media(min-width:701px){.go .main{flex-basis:200px}} /* room for the Space hint */
+@media(min-width:560px){.play{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}.now h2{font-size:clamp(20px,2.9vw,30px)}}
+@media(min-width:1100px){
+h1{flex:1 0 100%;order:0;justify-content:center}
+.play{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
+.now{padding:32px 3vw;gap:28px;align-content:center}
+.who{grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:20px}
+.now h2{font-size:clamp(36px,3.6vw,44px)}
+.go button{min-height:60px;font-size:24px}
+.order li{grid-template-columns:58px minmax(0,1fr) auto;padding:6px 12px 6px 8px;gap:14px}
+.hex{width:58px;font-size:27px}.order strong{font-size:19px}
+}
 
 /* card text */
 .rules{display:grid;gap:16px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
@@ -91,7 +115,7 @@ option{background:#111;color:#fff}
 .foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-top:14px}
 .foot label{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-right:auto}
 .foot .main{min-height:56px;padding:0 24px;font-size:24px}
-@media(max-width:700px){.brand{display:none}header{justify-content:flex-end}}
+@media(max-width:1099px){.brand{display:none}header{justify-content:flex-end}}
 @media(min-width:1000px){.pl{grid-template-columns:360px minmax(0,1fr)}.pick small{display:block}}
 </style>
 </head>
@@ -252,9 +276,11 @@ function play(){
     ${live.length?`<div class="rules">${live.map(rule).join('')}</div>`:''}
   </section>`:`<section class="now" style="--c:#000;--b:var(--act)"><h2>Everyone has passed</h2><p>Round ${s.round} took ${s.turn-1} turns. Score objectives, then pick new strategy cards.</p><div class="go"><button class="main" id="round" data-a="round">Start round ${s.round+1}</button></div></section>`;
   $('say').textContent=p?`Turn ${s.turn}: ${plain(p)}, number ${pos(p.id)} in turn order`:'Everyone has passed';
+  const held=o.flatMap(q=>q.cards).sort((a,b)=>a-b),done=held.filter(c=>o.some(q=>q.used.includes(c))),out=o.filter(q=>q.passed).length;
+  const group=(title,list,cls)=>`<p class="grp ${cls}"><b>${title}</b>${list.map(c=>`<span>${num(c)}${CARDS[c][0]}</span>`).join('')||'None'}</p>`;
   return bar(`Round: ${s.round}`,p?`Turn: ${s.turn}`:'Action phase over',`<button id="setup" data-a="setup">Edit players</button><button id="game" data-a="game">New game</button>`)
     +(s.sample?'<p class="note">This is a sample game. Press New game to enter your players or import them from ti4score.</p>':'')
-    +`<main class="play">${now}<ol class="order" aria-label="Turn order">${o.map((q,i)=>`<li class="${q.passed?'out':q===p?'cur':''}" style="${pc(q)}" ${q===p?'aria-current="true"':''}><span class="hex">${i+1}</span><div><strong>${name(q)}</strong>${pname(q)}<small>${q.id===s.zero?'0 token, ':''}${q.cards.map(c=>q.used.includes(c)?`<s>${c} ${CARDS[c][0]}</s>`:`${c} ${CARDS[c][0]}`).join(', ')}</small></div><span>${q.passed?'Passed':q===p?'Now':q.id===nx?'Next':''}</span></li>`).join('')}</ol></main>`+allRules();
+    +`<main class="play">${now}<div class="side"><p class="count"><b>${o.length-out}</b> still playing, <b>${out}</b> passed</p><ol class="order" aria-label="Turn order">${o.map((q,i)=>`<li class="${q.passed?'out':q===p?'cur':q.id===nx?'nxt':''}" style="${pc(q)}" ${q===p?'aria-current="true"':''}><span class="hex">${i+1}</span><div><strong>${name(q)}</strong><br>${pname(q)}<small>${q.id===s.zero?'0 token, ':''}${q.cards.map(c=>q.used.includes(c)?`<s>${c} ${CARDS[c][0]}</s>`:`${c} ${CARDS[c][0]}`).join(', ')}</small></div><span class="st">${q.passed?'Passed':q===p?'Now':q.id===nx?'Next':'Playing'}</span></li>`).join('')}</ol>${group('Not played yet',held.filter(c=>!done.includes(c)),'')}${group('Played',done,'done')}</div></main>`+allRules();
 }
 
 function setup(){
